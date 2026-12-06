@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { checkWebModules } from "./web-module-scenarios.mjs";
@@ -31,6 +31,7 @@ const gemini = createGeminiWorker({ GEMINI_API_KEY: "test-provider-key" }, async
 const fixture = google ? await generateKeyPair("RS256") : null;
 const testKeys = fixture ? createLocalJWKSet({ keys: [await exportJWK(fixture.publicKey)] }) : null;
 const audience = "local-google-audience.apps.googleusercontent.com";
+const adminFixture = { id: randomUUID(), secret: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", cookie: "iron_session=" + "c".repeat(64) };
 let mailReady = false;
 const responseSamples = [];
 const runtime = new Miniflare({
@@ -44,6 +45,7 @@ const runtime = new Miniflare({
     assetConfig: { not_found_handling: "single-page-application" },
   } }),
   bindings: { IRON_REQUIRE_VERIFIED_EMAIL: "1", IRON_PUBLIC_ORIGIN: base, ...(google && { GOOGLE_WEB_CLIENT_ID: audience }),
+    ...(webModules && { IRON_ADMIN_USER_ID: adminFixture.id, IRON_ADMIN_TOTP_SECRET: adminFixture.secret }),
     ...(ai && { IRON_AI_GEMINI_TRIAL: "1", IRON_AI_GEMINI_DAILY_LIMIT: "3", IRON_AI_DAILY_LIMIT: "2" }) },
   serviceBindings: {
     ...(ai && {
@@ -89,10 +91,11 @@ async function api(path, expected, { data, cookie, bearer, native = false, metho
   return { value, cookie: result.headers.get("Set-Cookie")?.split(";")[0] };
 }
 
-async function mailToken(email, kind) {
+async function mailToken(email, kind, previous = null) {
   for (let attempt = 0; attempt < 40; attempt++) {
     const message = mail.findLast((m) => m.to[0] === email && m.text.includes("#account-" + kind + "="));
-    if (message) return message.text.match(/=([a-f0-9]{64})(?=\s|$)/)[1];
+    const token = message?.text.match(/=([a-f0-9]{64})(?=\s|$)/)?.[1];
+    if (token && token !== previous) return token;
     await delay(25);
   }
   assert.fail("Local transport did not receive " + kind);
@@ -241,13 +244,28 @@ print(json.dumps(statements))
     console.log("IRON AI tests passed: Gemini first, provider fallback, deterministic limits, both modes and four locales.");
   }
 
-  if (webModules) await checkWebModules(api, mailToken, { user, web, otherWeb, appOrigin: await runtime.ready });
+  if (webModules) {
+    await db.batch([
+      db.prepare("INSERT INTO users VALUES (?,?,'Recovery Owner','fixture','fixture','coach')").bind(adminFixture.id, "owner@recovery.invalid"),
+      db.prepare("INSERT INTO account_settings (user_id,email_verified_at) VALUES (?,?)").bind(adminFixture.id, Date.now()),
+      db.prepare("INSERT INTO sessions VALUES (?,?,?)").bind(
+        createHash("sha256").update(adminFixture.cookie.split("=")[1]).digest("hex"), adminFixture.id, Date.now() + 60_000,
+      ),
+    ]);
+    await checkWebModules(api, mailToken, { user, web, otherWeb, appOrigin: await runtime.ready, adminCookie: adminFixture.cookie });
+  }
 
   const rotated = await api("auth/mobile/refresh", 200, { native: true, data: { refreshToken: mobile.value.refreshToken } });
   await api("workouts", 401, { bearer: mobile.value.accessToken });
   await api("auth/email/reset/request", 202, { native: true, data: { email: user.email } });
   const reset = await mailToken(user.email, "reset");
-  await api("auth/email/reset/confirm", 200, { data: { token: reset, password: randomUUID() } });
+  await api("auth/email/reset/request", 202, { data: { email: user.email } });
+  const laterReset = await mailToken(user.email, "reset", reset);
+  const newPassword = randomUUID();
+  await api("auth/email/reset/confirm", 200, { data: { token: reset, password: newPassword } });
+  await api("auth/email/reset/confirm", 400, { data: { token: reset, password: randomUUID() } });
+  await api("auth/email/reset/confirm", 400, { data: { token: laterReset, password: randomUUID() } });
+  await api("login", 200, { data: { ...user, password: newPassword } });
   await api("workouts", 401, { bearer: rotated.value.accessToken });
   await api("workouts", 401, { cookie: web.cookie });
   await api("login", 401, { data: user });

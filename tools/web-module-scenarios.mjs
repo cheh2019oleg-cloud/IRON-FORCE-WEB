@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { chromium } from "playwright-core";
 
@@ -51,7 +52,16 @@ async function checkCoachBrowser(origin, cookie, revokeConsent) {
   console.log("Coach report passed in Chromium in four locales, with consent revocation checked through the WEB UI.");
 }
 
-export async function checkWebModules(api, mailToken, { user, web, otherWeb, appOrigin }) {
+function adminCode() {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  // The local all-A Base32 fixture decodes to twenty zero bytes.
+  const digest = createHmac("sha1", Buffer.alloc(20)).update(counter).digest();
+  const value = digest.readUInt32BE(digest.at(-1) & 15) & 0x7fffffff;
+  return String(value % 1_000_000).padStart(6, "0");
+}
+
+export async function checkWebModules(api, mailToken, { user, web, otherWeb, appOrigin, adminCookie }) {
   const coachInput = { ...user, email: "coach@recovery.invalid", name: "Recovery Coach", role: "coach" };
   await api("register", 201, { data: coachInput });
   const token = await mailToken(coachInput.email, "verify");
@@ -104,8 +114,10 @@ export async function checkWebModules(api, mailToken, { user, web, otherWeb, app
   const [post] = (await api(roomFeed, 200, { cookie: web.cookie })).value.posts;
   const thread = "community/posts/" + post.id + "/comments";
   await api(thread, 201, { cookie: web.cookie, data: { body: "Recovery room reply" } });
-  assert.equal((await api(thread, 200, { cookie: coach.cookie })).value.comments.length, 1);
+  const [comment] = (await api(thread, 200, { cookie: coach.cookie })).value.comments;
+  assert.equal(comment.body, "Recovery room reply");
   await api(thread, 404, { cookie: otherWeb.cookie });
+  await api(thread + "/" + comment.id + "/report", 200, { cookie: coach.cookie, data: { reason: "Moderation rehearsal" } });
 
   for (const [kind, unit] of [["arena", "seconds"], ["eco", "grams"]]) {
     const eventsApi = "community/events/" + kind;
@@ -132,7 +144,22 @@ export async function checkWebModules(api, mailToken, { user, web, otherWeb, app
   assert.deepEqual((await api("habits", 200, { cookie: otherWeb.cookie })).value.habits, []);
   assert.deepEqual((await api("habits", 200, { cookie: web.cookie })).value.habits[0].days, [date]);
   await api("admin/overview", 404, { cookie: coach.cookie });
-  console.log("WEB modules passed: room membership and privacy, coach consent and revocation, assignments, comments, events, leaderboards, and private habits.");
+  await api("admin/overview", 401, { cookie: adminCookie });
+  const code = adminCode();
+  await api("admin/unlock", 200, { cookie: adminCookie, data: { code } });
+  await api("admin/unlock", 401, { cookie: adminCookie, data: { code } });
+  const { commentReports } = (await api("admin/operations", 200, { cookie: adminCookie })).value;
+  assert.ok(commentReports.some((report) => report.id === comment.id));
+  await api("admin/comments/" + comment.id, 200, { cookie: adminCookie, method: "PUT", data: { decision: "hide" } });
+  assert.deepEqual((await api(thread, 200, { cookie: coach.cookie })).value.comments, []);
+  const { audit } = (await api("admin/overview", 200, { cookie: adminCookie })).value;
+  assert.ok(audit.some((event) => event.target_id === comment.id && event.action === "hide_comment"));
+  const suspend = "admin/accounts/" + otherWeb.value.account.id + "/suspension";
+  await api(suspend, 200, { cookie: adminCookie, method: "PUT" });
+  await api("workouts", 401, { cookie: otherWeb.cookie });
+  await api(suspend, 200, { cookie: adminCookie, method: "DELETE" });
+  await api("workouts", 401, { cookie: otherWeb.cookie });
+  console.log("WEB modules passed: room and coach consent, assignments, comments, events, leaderboards, private habits, administrator TOTP, and audited moderation.");
 
   const durations = [];
   for (let batch = 0; batch < 20; batch++) {

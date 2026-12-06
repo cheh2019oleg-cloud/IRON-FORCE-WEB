@@ -725,15 +725,20 @@ __name(linkOrigin, "linkOrigin");
 async function requestAccountLink(db, email, kind, mail, locale) {
   const origin = linkOrigin(mail);
   if (!origin || !mailReady(mail)) return;
-  const found = await db.prepare(`SELECT id,email FROM users WHERE email=? AND NOT EXISTS(SELECT 1 FROM account_suspensions WHERE user_id=users.id)
+  const found = await db.prepare(`SELECT id,email,password_hash FROM users WHERE email=? AND NOT EXISTS(SELECT 1 FROM account_suspensions WHERE user_id=users.id)
     AND (?='reset' OR NOT EXISTS(SELECT 1 FROM account_settings WHERE user_id=users.id AND email_verified_at IS NOT NULL))`).bind(email, kind).first();
   if (!found) return;
   const now = Date.now(), code = hex(crypto.getRandomValues(new Uint8Array(32)));
   const lifetime = kind === "reset" ? 20 * 60 * 1e3 : 24 * 3600 * 1e3;
-  await db.batch([
-    db.prepare("DELETE FROM account_links WHERE (user_id=? AND kind=?) OR expires_at<=?").bind(found.id, kind, now),
-    db.prepare("INSERT INTO account_links (hash,user_id,kind,expires_at) VALUES (?,?,?,?)").bind(await digest(code), found.id, kind, now + lifetime)
+  const [, issued] = await db.batch([
+    db.prepare("DELETE FROM account_links WHERE expires_at<=?").bind(now),
+    db.prepare(`INSERT INTO account_links (hash,user_id,kind,expires_at)
+      SELECT ?,id,?,? FROM users WHERE id=? AND password_hash=?
+      AND NOT EXISTS(SELECT 1 FROM account_suspensions WHERE user_id=users.id)
+      AND (?='reset' OR NOT EXISTS(SELECT 1 FROM account_settings WHERE user_id=users.id AND email_verified_at IS NOT NULL))`)
+      .bind(await digest(code), kind, now + lifetime, found.id, found.password_hash, kind)
   ]);
+  if (!issued.meta.changes) return;
   const link = origin + "/#account-" + kind + "=" + code;
   const payload = {
     from: mail.sender,
@@ -789,6 +794,8 @@ async function accountPublic(db, path, read, mail, wait, locale) {
       db.prepare(`UPDATE mobile_sessions SET revoked_at=? WHERE revoked_at IS NULL AND user_id=${selected}`).bind(now, hash, nonce)
     );
   }
+  // Confirming one request invalidates any other links for the same operation.
+  statements.push(db.prepare(`DELETE FROM account_links WHERE kind=? AND user_id=${selected}`).bind(kind, hash, nonce));
   const [changed] = await db.batch(statements);
   return changed.meta.changes ? json({ ok: true }) : fail("invalid_link", 400);
 }
