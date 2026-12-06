@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { checkAthleteFlow } from "./web-athlete-flow.mjs";
 import { checkAccountLocales } from "./web-account-locales.mjs";
 import { checkWebModules } from "./web-module-scenarios.mjs";
 import { Miniflare } from "miniflare";
@@ -163,7 +164,9 @@ print(json.dumps(statements))
   const webWorkouts = await api("workouts", 200, { cookie: web.cookie });
   assert.ok(webWorkouts.value.workouts.some((entry) => entry.id === operation.id));
   const otherWeb = await api("login", 200, { data: other });
-  assert.deepEqual((await api("workouts", 200, { cookie: otherWeb.cookie })).value.workouts, []);
+  assert.deepEqual((await api("workouts", 200, { cookie: otherWeb.cookie })).value, {
+    workouts: [], summary: { sessions: 0, minutes: 0 },
+  });
 
   if (process.argv.includes("--contract")) {
     const bearer = mobile.value.accessToken;
@@ -171,7 +174,7 @@ print(json.dumps(statements))
     await api("account/support", 201, { bearer, data: { subject: "Recovery question", body: "Sample question" } });
     await api("workouts/" + workout.value.workout.id + "/sets", 201, { bearer, data: { exerciseId: "squat", reps: 10, weightGrams: 0 } });
     await api("nutrition", 201, { bearer, data: { date: "2026-12-06", title: "Sample meal", kcal: 320, proteinGrams: 15, carbGrams: 40, fatGrams: 10 } });
-    for (const path of ["/account/export", "/account/support", "/workouts/{workout}/sets", "/nutrition", "/training/records", "/community/people"]) {
+    for (const path of ["/workouts", "/account/export", "/account/support", "/workouts/{workout}/sets", "/nutrition", "/training/records", "/community/people"]) {
       const route = path.replace("{workout}", workout.value.workout.id);
       const query = path === "/community/people" ? "?q=Recovery" : path === "/nutrition" ? "?day=2026-12-06" : "";
       const result = await api(route.slice(1) + query, 200, { bearer: mobile.value.accessToken });
@@ -262,6 +265,7 @@ print(json.dumps(statements))
       ),
     ]);
     const appOrigin = await runtime.ready;
+    await checkAthleteFlow(api, db, { web, otherWeb, origin: appOrigin });
     await checkWebModules(api, mailToken, { user, web, otherWeb, appOrigin, adminCookie: adminFixture.cookie });
     await checkAccountLocales(appOrigin, mailLink);
   }

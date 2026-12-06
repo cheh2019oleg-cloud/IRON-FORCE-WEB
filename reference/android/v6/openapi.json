@@ -452,7 +452,7 @@
     },
     "/workouts": {
       "get": {
-        "summary": "Останні 100 власних тренувань",
+        "summary": "Останні 100 власних тренувань і загальний підсумок",
         "responses": {
           "200": {
             "description": "Успіх",
@@ -466,6 +466,15 @@
                       "items": {
                         "$ref": "#/components/schemas/WorkoutWithVersion"
                       }
+                    },
+                    "summary": {
+                      "description": "Загальний підсумок усіх власних тренувань. Старі версії Worker можуть його не повертати.",
+                      "type": "object",
+                      "properties": {
+                        "sessions": { "type": "integer", "minimum": 0 },
+                        "minutes": { "type": "integer", "minimum": 0 }
+                      },
+                      "required": ["sessions", "minutes"]
                     }
                   },
                   "required": [

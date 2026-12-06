@@ -1932,8 +1932,13 @@ var worker_default = {
       if (path === "/api/v1/workouts" && ["GET", "POST"].includes(method)) {
         if (!account) return fail2("unauthorized", 401);
         if (method === "GET") {
-          const { results } = await DB.prepare("SELECT w.id,w.title,w.minutes,w.completed_on,r.seq syncVersion FROM workouts w JOIN sync_records r ON r.user_id=w.user_id AND r.entity='workout' AND r.record_id=w.id WHERE w.user_id=? ORDER BY w.completed_on DESC,w.created_at DESC LIMIT 100").bind(account.id).all();
-          return json2({ workouts: results });
+          const [history, totals] = await DB.batch([
+            DB.prepare(`SELECT w.id,w.title,w.minutes,w.completed_on,r.seq syncVersion
+              FROM workouts w JOIN sync_records r ON r.user_id=w.user_id AND r.entity='workout' AND r.record_id=w.id
+              WHERE w.user_id=? ORDER BY w.completed_on DESC,w.created_at DESC LIMIT 100`).bind(account.id),
+            DB.prepare("SELECT COUNT(*) sessions,COALESCE(SUM(minutes),0) minutes FROM workouts WHERE user_id=?").bind(account.id)
+          ]);
+          return json2({ workouts: history.results, summary: totals.results[0] });
         }
         const input = await body();
         const title = field(input, "title").trim();
