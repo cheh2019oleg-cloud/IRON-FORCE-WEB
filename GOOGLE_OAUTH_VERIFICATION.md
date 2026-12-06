@@ -44,3 +44,30 @@
 Головна, політика, умови та контакти доступні за адресами вище. Звірено обмеження gmail.send, призначення службових листів, базові дозволи входу, дані облікового запису та журналу тренувань. У вихідному коді Branding уточнено опис полів, які фактично може отримувати Workers AI на staging, зокрема зведені показники активності тренера та параметри добору вправ спортсмена. Ця редакція підготовлена до погодження й ще не опублікована.
 
 Для остаточного погодження власнику потрібно підтвердити оператора сервісу та контакт для запитів щодо персональних даних, а також фактичний порядок видалення і строки зберігання, включно з резервними копіями. У публічних текстах не встановлюємо строків чи гарантій без їх підтвердження.
+
+## In production і підтверджений бренд · 6 грудня 2026
+
+Audience фактично показує **External / In production**. Google перевірив і опублікував Branding. У Verification Center доступна форма **Prepare for verification**. Для `gmail.send` Google вимагає зберегти обґрунтування і посилання на демонстрацію в YouTube. Обґрунтування внесено у форму, але Save недоступна, поки немає відео. Заявку ще не подано. У Clients на момент огляду був лише один Web application клієнт **IRON FORCE Gmail Service**.
+
+## Запис для Verification Center
+
+Відкриті вкладки використовуємо в такому порядку. Мова сторінки згоди й тексту у відео — англійська. Усі контакти та дані в демонстрації мають належати операторові або тестовому акаунту.
+
+| Сцена | Що показати | English narration |
+| --- | --- | --- |
+| 1 · IRON FORCE | [Головна бренду](https://ironforce.broadsai.pp.ua/) і посилання на Privacy Policy. | “IRON FORCE is a web platform for athletes and coaches. This video demonstrates account email on our staging site.” |
+| 2 · Початок OAuth | [OAuth Playground](https://developers.google.com/oauthplayground/) з налаштованим клієнтом IRON FORCE Gmail Service. Показати єдиний запитаний scope `https://www.googleapis.com/auth/gmail.send`. Публічний OAuth client ID можна показати окремо на картці з назвою клієнта. Закрийте налаштування Playground, перш ніж записувати. | “The operator authorizes the IRON FORCE mail service from our controlled Gmail mailbox. This setup is for the mail service only.” |
+| 3 · Згода | Показати повний екран згоди англійською, назву IRON FORCE, обліковий запис службової скриньки та дозвіл надсилання. Якщо Google показує повідомлення про неперевірений дозвіл, воно є частиною реального потоку. Власник скриньки підтверджує згоду. Запис екрана Google зупинити до відображення результату перенаправлення. | “This is the operator-controlled mailbox. The requested Gmail permission is ‘Send email on your behalf’. Ordinary IRON FORCE users never grant Gmail access.” |
+| 4 · Реєстрація | [Staging](https://iron-force-staging-20261205-sprint.cheh2021-oleg.workers.dev/) англійською. Обрати **Join now**, ввести ім’я тестового спортсмена й нову plus-адресу контрольної скриньки. Введення пароля поза кадром. Показати очікування підтвердження та доставлений лист у контрольній скриньці. Перехід за посиланням виконати поза кадром. Показати підтвердження та вхід. | “A new athlete registers with an email address and password. The server calls Gmail API to send a verification email. The user confirms the address with a single-use link.” |
+| 5 · Відновлення | Вийти, відкрити **Sign in → Forgot password**, зробити запит для тієї самої адреси. Показати доставлений лист. Відкрити посилання та змінити пароль поза кадром, відтак показати успішний вхід. | “The user requests a password reset. The server uses the same Gmail permission to send a second transactional message. The reset link is single-use, and a successful reset ends previous sessions.” |
+| 6 · Межі доступу | Тестовий кабінет і чистий фінальний титр. | “The server sends these two account messages on behalf of the service mailbox. Gmail API is used for sending only. IRON FORCE does not read, search or modify the mailbox.” |
+
+Знімати окремими фрагментами. Не знімати поля з client secret, паролями, 2SV, вкладку Playground після повернення Google, адресний рядок після OAuth redirect або перехід за посиланням із листа. У Gmail показати лише тему, відправника та безпечний фрагмент листа. Приховати URL, попередній перегляд посилання, інші листи й сповіщення. Перед завантаженням переглянути фінальний файл і перевірити, що секретні поля відсутні також у стоп-кадрах і субтитрах.
+
+**Після запису.** У YouTube Studio вибрати **Create → Upload videos → Visibility → Unlisted → Save**. Перевірити відтворення за посиланням у вікні без входу. Посилання вставити у Verification Center → Prepare for verification → Data access → YouTube link. Зберегти обґрунтування, повернутися до підсумку й подати матеріали. Перевірити статус після подання. Формат Unlisted дозволяє Google переглянути відео за посиланням без входу.
+
+**Після згоди.** Поза записом виконати обмін коду в Playground з власним клієнтом. Новий refresh token зберегти лише як секрет окремого поштового Worker. З цього Worker перевірити обмін токена та фактичне надсилання через Gmail API, а в ізольованому WEB повторити реєстрацію і відновлення. Записати лише HTTP-статуси, фактичний дозвіл і папку доставки. Токен передавати безпосередньо в захищені налаштування, без проміжних файлів, чату чи журналів. Чинний поштовий Worker перемикати лише після приймання заміни.
+
+**Контрольний прогін.** Після перемикання Audience попередня staging-прив’язка повернула ready. Обидва листи повторно доставлено до контрольної Gmail-скриньки. Gmail позначив обидва як Spam. Підтвердження й скидання спрацювали одноразово. Скидання відкликало попередню WEB-сесію й старий пароль. Вхід новим паролем підтверджено, тестовий акаунт видалено. Це приймання чинного транспорту, а не нового refresh token або запис відео.
+
+[Вимоги Google до відео](https://support.google.com/cloud/answer/13804565?hl=en) · [Вимоги Google до Data Access](https://support.google.com/cloud/answer/15549135?hl=en) · [Видимість відео YouTube](https://support.google.com/youtube/answer/157177?hl=en)
