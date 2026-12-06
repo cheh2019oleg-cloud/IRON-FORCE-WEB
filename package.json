@@ -12,7 +12,8 @@
     "test:google": "tsc -p tsconfig.google.json && node --test tools/google.test.mjs tools/gemini.test.mjs",
     "test:hero": "node tools/check-hero.mjs",
     "test:google-web": "node tools/check-google-web.mjs",
-    "test:mail": "node --test tools/account-mail.test.mjs"
+    "test:mail": "node --test tools/account-mail.test.mjs",
+    "test:information": "node tools/check-information-pages.mjs"
   },
   "devDependencies": {
     "@types/react": "19.3.3",
