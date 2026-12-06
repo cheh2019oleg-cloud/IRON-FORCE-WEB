@@ -22,3 +22,19 @@
 - Audience показує External і Testing. Google вимкнув Publish app до завершення Branding. Корпоративна скринька присутня серед тестових користувачів.
 - Data Access містить gmail.send у Sensitive scopes. Restricted scopes відсутні. Verification Center показує, що в поточному режимі Testing перевірка не потрібна.
 - Для наступного етапу потрібні погоджені публічні сторінки IRON FORCE на домені під контролем власника. Налаштування чинного OAuth і адресу production під час огляду не змінювали.
+
+## Branding опубліковано для перевірки URL · 6 грудня 2026
+
+Окремий Cloudflare Worker `iron-force-branding` обслуговує контрольований піддомен. Чинний корінь `broadsai.pp.ua` усе ще показує BRO ADS AI. Staging IRON FORCE продовжує відповідати `200 ready`. У новому Worker немає прив’язок до D1, Gmail або OAuth-секретів.
+
+| Поле | Перевірене значення |
+| --- | --- |
+| Application home page | https://ironforce.broadsai.pp.ua/ |
+| Application privacy policy link | https://ironforce.broadsai.pp.ua/privacy |
+| Application terms of service link | https://ironforce.broadsai.pp.ua/terms |
+| Контакти | https://ironforce.broadsai.pp.ua/contact |
+| Authorized domains | `broadsai.pp.ua` |
+
+Усі чотири URL перевірено без входу. Вони повертають HTTP 200 і мають взаємні посилання. Google Console підтвердив збереження трьох URL та домену. Кнопка **Publish app** стала доступною. Audience залишився **External / Testing**. Право власності в Google Search Console ще треба підтвердити для верифікації Google. Перехід OAuth в In production не перемикає сайт на корені домену.
+
+Перед довготривалою експлуатацією: підтвердити право власності в Search Console, погодити публічні тексти та пройти застосовну перевірку Sensitive scope через Verification Center, включно з реальним англомовним відео. Після Publish app виконати свіжу offline-згоду через той самий службовий акаунт, перевірити нову авторизацію на ізольованому стенді й повторити приймання обох листів перед заміною staging refresh token. Звичайний Google Sign-In використовує лише базові дані OpenID, email і profile.
