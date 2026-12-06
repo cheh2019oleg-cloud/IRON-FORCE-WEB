@@ -19,8 +19,9 @@ try {
     contentType: "application/javascript",
     body: `window.google = { accounts: { id: {
       initialize(options) { this.options = options; },
-      renderButton(target) {
+      renderButton(target, options) {
         const button = document.createElement("button");
+        button.dataset.locale = options.locale;
         button.textContent = "GIS test button";
         button.onclick = () => this.options.callback({ credential: "fixture." + this.options.nonce });
         target.append(button);
@@ -62,9 +63,16 @@ try {
   await section.getByRole("button", { name: "Прив’язати Google" }).click();
   await section.getByRole("button", { name: "GIS test button" }).click();
   await section.getByText("Google прив’язано до акаунта.").waitFor();
+  await page.locator(".select-language select").selectOption("zh-Hant");
+  await section.getByLabel("目前的密碼").fill("fixture-password");
+  await section.getByRole("button", { name: "連結 Google" }).click();
+  const localizedGoogle = section.getByRole("button", { name: "GIS test button" });
+  await localizedGoogle.waitFor();
+  assert.equal(await localizedGoogle.getAttribute("data-locale"), "zh-TW");
   assert.deepEqual(calls, [
     ["challenge", { purpose: "login" }], ["login", { nonce, credential: "fixture." + nonce }],
     ["challenge", { purpose: "link" }], ["link", { nonce, credential: "fixture." + nonce, password: "fixture-password" }],
+    ["challenge", { purpose: "link" }],
   ]);
   console.log("WEB login and verified-account linking use the expected requests with a browser fixture.");
 } finally {

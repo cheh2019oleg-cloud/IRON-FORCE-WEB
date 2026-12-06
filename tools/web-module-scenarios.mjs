@@ -53,6 +53,45 @@ async function checkCoachBrowser(origin, cookie, revokeConsent) {
   console.log("Coach report passed in Chromium in four locales, with consent revocation checked through the WEB UI.");
 }
 
+async function checkHabitBrowser(origin, cookie) {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
+    args: ["--disable-dev-shm-usage"],
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+    await page.context().addCookies([{ name: "iron_session", value: cookie.split("=")[1], url: origin.href }]);
+    await page.goto(new URL("/dashboard", origin).href);
+    const tracker = page.locator("#habit-tracker");
+    const english = "Gambling-free day";
+    await page.locator(".select-language select").selectOption("en");
+    const picker = tracker.getByLabel("Habit template");
+    assert.equal(await picker.getByRole("option").count(), 9);
+    await picker.selectOption({ label: english });
+    const name = tracker.getByLabel("Habit name");
+    assert.equal(await name.inputValue(), english);
+    const edited = "A day without online gambling";
+    await name.fill(edited);
+    await tracker.getByRole("button", { name: "Add a habit" }).click();
+    const entry = tracker.locator("li").filter({ hasText: edited });
+    const checkIn = entry.locator(".habit-check");
+    await checkIn.click();
+    await entry.locator('.habit-check[aria-pressed="true"]').waitFor();
+
+    await page.reload();
+    await entry.locator('.habit-check[aria-pressed="true"]').waitFor();
+    for (const [locale, label] of [["uk", "Шаблон звички"], ["ru", "Шаблон привычки"], ["zh-Hant", "習慣範本"]]) {
+      await page.locator(".select-language select").selectOption(locale);
+      const options = tracker.getByLabel(label).getByRole("option");
+      assert.equal(await options.count(), 9);
+      await entry.waitFor();
+    }
+    return edited;
+  } finally {
+    await browser.close();
+  }
+}
+
 function adminCode() {
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
@@ -144,6 +183,11 @@ export async function checkWebModules(api, mailToken, { user, web, otherWeb, app
   await api(checkIn, 404, { cookie: otherWeb.cookie, method: "PUT" });
   assert.deepEqual((await api("habits", 200, { cookie: otherWeb.cookie })).value.habits, []);
   assert.deepEqual((await api("habits", 200, { cookie: web.cookie })).value.habits[0].days, [date]);
+  const habitTitle = await checkHabitBrowser(appOrigin, web.cookie);
+  const savedHabit = (await api("habits", 200, { cookie: web.cookie })).value.habits.find(({ title }) => title === habitTitle);
+  assert.ok(savedHabit.days.includes(date));
+  assert.deepEqual((await api("habits", 200, { cookie: otherWeb.cookie })).value.habits, []);
+  await api("habits", 403, { cookie: coach.cookie });
   await api("admin/overview", 404, { cookie: coach.cookie });
   await api("admin/overview", 401, { cookie: adminCookie });
   const code = adminCode();
