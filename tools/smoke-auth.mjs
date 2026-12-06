@@ -272,6 +272,33 @@ print(json.dumps(statements))
     await checkAthleteFlow(api, db, { web, otherWeb, origin: appOrigin });
     await checkWebModules(api, mailToken, { user, web, otherWeb, appOrigin, adminCookie: adminFixture.cookie });
     await checkAccountLocales(appOrigin, mailLink);
+
+    const restored = await api("login", 200, { data: other });
+    const disposableUser = restored.value.account.id;
+    const date = new Date().toISOString().slice(0, 10);
+    await api("workouts", 201, { cookie: restored.cookie, data: { title: "Deletion fixture", minutes: 15, date } });
+    await api("nutrition", 201, { cookie: restored.cookie, data: {
+      title: "Deletion fixture meal", date, kcal: 240, proteinGrams: 10, carbGrams: 32, fatGrams: 8,
+    } });
+    await api("habits", 201, { cookie: restored.cookie, data: { title: "Deletion fixture habit" } });
+    const personalExport = (await api("account/export", 200, { cookie: restored.cookie })).value;
+    assert.equal(personalExport.account.id, disposableUser);
+    assert.equal(personalExport.data.workouts.length, 1);
+    assert.equal(personalExport.data.nutrition.length, 1);
+    assert.equal(personalExport.data.habits.length, 1);
+    await api("account/delete", 200, { cookie: restored.cookie, data: { confirm: "DELETE", password: other.password } });
+    await api("account/export", 401, { cookie: restored.cookie });
+    await api("login", 401, { data: other });
+    const retained = await db.prepare(`SELECT
+      (SELECT COUNT(*) FROM users WHERE id=?) +
+      (SELECT COUNT(*) FROM account_settings WHERE user_id=?) +
+      (SELECT COUNT(*) FROM workouts WHERE user_id=?) +
+      (SELECT COUNT(*) FROM nutrition_entries WHERE user_id=?) +
+      (SELECT COUNT(*) FROM habits WHERE user_id=?) +
+      (SELECT COUNT(*) FROM sessions WHERE user_id=?) +
+      (SELECT COUNT(*) FROM sync_records WHERE user_id=?) AS remaining`).bind(...Array(7).fill(disposableUser)).first();
+    assert.equal(retained.remaining, 0);
+    console.log("Account export and deletion passed: credentials and session invalidated, tested D1 records removed.");
   }
 
   const rotated = await api("auth/mobile/refresh", 200, { native: true, data: { refreshToken: mobile.value.refreshToken } });
