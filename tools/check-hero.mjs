@@ -10,9 +10,13 @@ const browser = await chromium.launch({
   args: ["--disable-dev-shm-usage"],
 });
 
-async function capture(viewport, baseline) {
+async function capture(viewport, baseline, locale, theme) {
   const context = await browser.newContext({ viewport, serviceWorkers: "block" });
   try {
+    await context.addInitScript(({ locale, theme }) => {
+      localStorage.setItem("iron-locale", locale);
+      localStorage.setItem("iron-theme", theme);
+    }, { locale, theme });
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -24,6 +28,9 @@ async function capture(viewport, baseline) {
     await page.goto(base.href, { waitUntil: "domcontentloaded" });
     await page.locator(".hero h1").waitFor({ timeout: 8000 });
     const markup = await page.locator(".hero").evaluate((element) => element.outerHTML);
+    const footer = await page.locator(".site-footer").evaluate((element) => element.outerHTML);
+    assert.equal(await page.locator("html").getAttribute("lang"), locale);
+    assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
     const dialog = page.locator("dialog[open]");
     await page.locator(".hero-actions button").nth(0).click();
     const athlete = await dialog.innerText({ timeout: 5000 });
@@ -32,7 +39,7 @@ async function capture(viewport, baseline) {
     await page.locator(".hero-actions button").nth(1).click();
     const coach = await dialog.innerText({ timeout: 5000 });
     assert.deepEqual(errors, []);
-    return { markup, athlete, coach };
+    return { markup, footer, athlete, coach };
   } finally {
     await context.close();
   }
@@ -40,8 +47,16 @@ async function capture(viewport, baseline) {
 
 try {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-    assert.deepEqual(await capture(viewport, false), await capture(viewport, true));
-    console.log("Hero markup and both dialogs match the recovery baseline at", viewport.width);
+    for (const locale of ["uk", "en", "ru", "zh-Hant"]) {
+      for (const theme of ["dark", "light"]) {
+        assert.deepEqual(
+          await capture(viewport, false, locale, theme),
+          await capture(viewport, true, locale, theme),
+          `${viewport.width} ${locale} ${theme}`,
+        );
+      }
+    }
+    console.log("Hero, dialogs, and footer match the baseline in four locales and both themes at", viewport.width);
   }
 } finally {
   await browser.close();

@@ -8,5 +8,5 @@
     "rootDir": "src/web",
     "outDir": "public/assets"
   },
-  "files": ["src/web/hero.ts"]
+  "files": ["src/web/hero.ts", "src/web/footer.ts"]
 }

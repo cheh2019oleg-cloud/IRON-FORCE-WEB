@@ -22,3 +22,5 @@ npm run dev
 `src/web/hero.ts` — перший відновлений React-компонент на TypeScript. Команда `npm run build:web` компілює його та оновлює PWA-кеш і контрольні суми. `npm run test:hero` перевіряє розмітку і два діалоги проти базового Git-коміту в Chromium. Якщо Chromium встановлено в іншому місці, задайте `CHROMIUM_PATH`. У клоні Git bundle є потрібний базовий коміт.
 
 Міграції перевіряються через `python3 tools/check-migrations.py`, контракт Android V6 через `python3 tools/check-android-contract.py`, а Google-модулі через `npm run test:google`. Кроки налаштування описано в [GOOGLE_INTEGRATION.md](GOOGLE_INTEGRATION.md), приватне збереження — у [PUBLISH.md](PUBLISH.md).
+
+Відновлений React footer міститься в `src/web/footer.ts`. Браузерний тест зіставляє банер, footer і діалоги з базовою збіркою на двох розмірах екрана в усіх чотирьох локалях і двох темах.
