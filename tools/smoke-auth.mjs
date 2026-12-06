@@ -86,7 +86,7 @@ async function api(path, expected, { data, cookie, bearer, native = false, metho
 async function mailToken(email, kind) {
   for (let attempt = 0; attempt < 40; attempt++) {
     const message = mail.findLast((m) => m.to[0] === email && m.text.includes("#account-" + kind + "="));
-    if (message) return message.text.match(/=([a-f0-9]{64})$/)[1];
+    if (message) return message.text.match(/=([a-f0-9]{64})(?=\s|$)/)[1];
     await delay(25);
   }
   assert.fail("Local transport did not receive " + kind);

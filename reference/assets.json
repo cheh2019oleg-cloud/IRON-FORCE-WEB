@@ -24,7 +24,7 @@
     "assets/google-sign-in.js": "105ba94449692ead16af70bce9526ff9703bd868e0539b10322f6765cc210b8f",
     "assets/hero.js": "f7a3aae2d7ac7b49a62aec033b5536744c0a45bdb0ba4287a67ca955e5efa596",
     "assets/index-7jzhDusm.css": "3f998ad8c13c82f4df13b46d46322de01d99aee21f9e443b49016634889a26d5",
-    "assets/index-pylL1wjB.js": "dd92efc382640392aed53e36c057c1ca67789cde657cd1dde242609b4fda832b",
+    "assets/index-pylL1wjB.js": "86d7b5f3c796963eb391c4de5fbe86a66af9dfc829dc3b08e094333c31ecdd1a",
     "assets/manrope-cyrillic-400-normal-BMzJvInZ.woff2": "5a987d1484070f1ea54de7c10ebfa4057a18e379361dbe5fd5c4fa4c2d95ef39",
     "assets/manrope-cyrillic-400-normal-Dvx59UGC.woff": "377eaffaf00d2fe381870f08f098e3ad266618253c9d4197647b89816784e49c",
     "assets/manrope-cyrillic-600-normal-DvRl3Mj-.woff2": "80b86efbef1c9fb66557cc4cc7b6db42db2fd631f1a9b8735f3bbefbb5128799",
@@ -83,7 +83,7 @@
     "manifest.webmanifest": "7e2abfaed283e8306ca4284d6665bb7f8ef738ae20de7634f768dbf10d9a0849",
     "mark.svg": "99aabe221d8624dc73544b214dc0bbdb71f6ac87345c2eabb4034584f165c026",
     "robots.txt": "331ea9090db0c9f6f597bd9840fd5b171830f6e0b3ba1cb24dfa91f0c95aedc1",
-    "service-worker.js": "46fb9f28c3d3be46118ce11015f7a5f9956489e77341baf401c0d1e294c34f29",
+    "service-worker.js": "619ec157ae6f6a44c7b7c3240d7b207c95740b959b4ca537433434e3b3c9cce1",
     "sitemap.xml": "3a9976f0ed80dc22748bf9809f3dcb7b34c125d8d34fdf70209c0a11b6ccf8aa"
   },
   "unavailable": {

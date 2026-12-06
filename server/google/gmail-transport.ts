@@ -3,6 +3,7 @@ interface GmailEnvironment {
   GMAIL_CLIENT_SECRET: string;
   GMAIL_REFRESH_TOKEN: string;
   GMAIL_SENDER: string;
+  GMAIL_REPLY_TO?: string;
 }
 
 interface Token {
@@ -16,16 +17,32 @@ function base64(value: string) {
   return btoa(Array.from(new TextEncoder().encode(value), (byte) => String.fromCharCode(byte)).join(""));
 }
 
-function mailText(message: unknown, from: string) {
+function mimeSubject(subject: string) {
+  const encoder = new TextEncoder();
+  const chunks: string[] = [];
+  let chunk = "";
+  for (const character of subject) {
+    if (encoder.encode(chunk + character).length > 42) {
+      chunks.push(chunk);
+      chunk = "";
+    }
+    chunk += character;
+  }
+  chunks.push(chunk);
+  return chunks.map((part) => `=?UTF-8?B?${base64(part)}?=`).join("\r\n ");
+}
+
+function mailText(message: unknown, from: string, replyTo?: string) {
   if (!message || typeof message !== "object") return null;
   const { to, subject, text } = message as Record<string, unknown>;
   if (!Array.isArray(to) || to.length !== 1 || typeof to[0] !== "string" || to[0].length > 254 || !address.test(to[0])) return null;
   if (typeof subject !== "string" || !subject || subject.length > 120 || /[\r\n]/.test(subject)) return null;
   if (typeof text !== "string" || !text || text.length > 4000) return null;
   const raw = [
-    `From: ${from}`,
+    `From: IRON FORCE <${from}>`,
     `To: ${to[0]}`,
-    `Subject: =?UTF-8?B?${base64(subject)}?=`,
+    ...(replyTo ? [`Reply-To: ${replyTo}`] : []),
+    `Subject: ${mimeSubject(subject)}`,
     "MIME-Version: 1.0",
     "Content-Type: text/plain; charset=UTF-8",
     "Content-Transfer-Encoding: base64",
@@ -81,7 +98,8 @@ export function createGmailTransport(env: GmailEnvironment, fetcher: typeof fetc
       const path = new URL(request.url).pathname;
       const readiness = request.method === "GET" && path === "/ready";
       if (!readiness && !(request.method === "POST" && path === "/send")) return new Response(null, { status: 404 });
-      if (!env.GMAIL_CLIENT_ID || !env.GMAIL_CLIENT_SECRET || !env.GMAIL_REFRESH_TOKEN || !address.test(env.GMAIL_SENDER || "")) {
+      if (!env.GMAIL_CLIENT_ID || !env.GMAIL_CLIENT_SECRET || !env.GMAIL_REFRESH_TOKEN || !address.test(env.GMAIL_SENDER || "") ||
+          (env.GMAIL_REPLY_TO && !address.test(env.GMAIL_REPLY_TO))) {
         return new Response(null, { status: 503 });
       }
       if (readiness) {
@@ -94,7 +112,7 @@ export function createGmailTransport(env: GmailEnvironment, fetcher: typeof fetc
       }
       let raw: string | null;
       try {
-        raw = mailText(await request.json(), env.GMAIL_SENDER);
+        raw = mailText(await request.json(), env.GMAIL_SENDER, env.GMAIL_REPLY_TO);
       } catch {
         return new Response(null, { status: 400 });
       }

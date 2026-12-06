@@ -9,6 +9,7 @@ const env = {
   GMAIL_CLIENT_SECRET: "fixture-secret",
   GMAIL_REFRESH_TOKEN: "fixture-refresh",
   GMAIL_SENDER: "sender@example.invalid",
+  GMAIL_REPLY_TO: "support@example.invalid",
 };
 function mail(overrides = {}) {
   return new Request("https://iron-mail.internal/send", {
@@ -37,7 +38,7 @@ test("Gmail transport fixes the sender, encodes MIME and shares token refresh", 
     assert.equal(options.headers.Authorization, "Bearer fixture-access");
     const { raw } = JSON.parse(options.body);
     const decoded = Buffer.from(raw, "base64url").toString();
-    assert.match(decoded, /^From: sender@example\.invalid\r\nTo: recipient@example\.invalid\r\nSubject: =\?UTF-8\?B\?/);
+    assert.match(decoded, /^From: IRON FORCE <sender@example\.invalid>\r\nTo: recipient@example\.invalid\r\nReply-To: support@example\.invalid\r\nSubject: =\?UTF-8\?B\?/);
     assert.match(decoded, /MIME-Version: 1.0/);
     const [, body] = decoded.split("\r\n\r\n");
     assert.equal(Buffer.from(body, "base64").toString(), "Одноразове посилання");

@@ -1,3 +1,4 @@
+import { accountMailLocale, accountMailMessage } from "./mail/account-message.mjs";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -721,7 +722,7 @@ function linkOrigin(mail) {
   }
 }
 __name(linkOrigin, "linkOrigin");
-async function requestAccountLink(db, email, kind, mail) {
+async function requestAccountLink(db, email, kind, mail, locale) {
   const origin = linkOrigin(mail);
   if (!origin || !mailReady(mail)) return;
   const found = await db.prepare(`SELECT id,email FROM users WHERE email=? AND NOT EXISTS(SELECT 1 FROM account_suspensions WHERE user_id=users.id)
@@ -737,8 +738,7 @@ async function requestAccountLink(db, email, kind, mail) {
   const payload = {
     from: mail.sender,
     to: [found.email],
-    subject: kind === "verify" ? "IRON FORCE \xB7 Verify your email" : "IRON FORCE \xB7 Reset your password",
-    text: kind === "verify" ? "Verify your IRON FORCE email: " + link : "Reset your IRON FORCE password: " + link
+    ...accountMailMessage(kind, locale, link)
   };
   try {
     const request = new Request(mail.transport ? "https://iron-mail.internal/send" : "https://api.resend.com/emails", {
@@ -754,7 +754,7 @@ async function requestAccountLink(db, email, kind, mail) {
   }
 }
 __name(requestAccountLink, "requestAccountLink");
-async function accountPublic(db, path, read, mail, wait) {
+async function accountPublic(db, path, read, mail, wait, locale) {
   const route = path.match(/^\/api\/v1\/auth\/email\/(verify|reset)\/(request|confirm)$/);
   if (!route) return;
   const kind = route[1], input = await read();
@@ -769,7 +769,7 @@ async function accountPublic(db, path, read, mail, wait) {
         expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END RETURNING attempts`).bind(bucket, now2 + 9e5, now2, now2),
       db.prepare("DELETE FROM auth_budget WHERE expires_at<=?").bind(now2)
     ]);
-    if ((limit.results[0]?.attempts ?? 4) <= 3) wait(requestAccountLink(db, email, kind, mail).catch(() => console.error("Unable to issue account link")));
+    if ((limit.results[0]?.attempts ?? 4) <= 3) wait(requestAccountLink(db, email, kind, mail, locale).catch(() => console.error("Unable to issue account link")));
     return json({ ok: true }, 202);
   }
   const token = text(input.token);
@@ -1773,7 +1773,7 @@ var worker_default = {
         return json2({ status: ready ? "ready" : "configuration_required" }, ready ? 200 : 503);
       }
       if (method === "POST" && path.startsWith("/api/v1/auth/email/")) {
-        const result = await accountPublic(DB, path, body, mail, (job) => execution.waitUntil(job));
+        const result = await accountPublic(DB, path, body, mail, (job) => execution.waitUntil(job), accountMailLocale(request.headers.get("Accept-Language")));
         if (result) return result;
       }
       if (nativeCredentials && method === "POST" && path.endsWith("/refresh")) return await mobileRefresh(DB, await body());
@@ -1810,7 +1810,7 @@ var worker_default = {
           authorizedHash = hash;
           const inserted = await DB.prepare("INSERT INTO users VALUES (?,?,?,?,?,?) ON CONFLICT(email) DO NOTHING").bind(account2.id, email, name, hash, salt, role).run();
           if (!inserted.meta.changes) return fail2("account", 409);
-          if (mailReady(mail)) execution.waitUntil(requestAccountLink(DB, email, "verify", mail).catch(() => console.error("Unable to issue registration verification")));
+          if (mailReady(mail)) execution.waitUntil(requestAccountLink(DB, email, "verify", mail, accountMailLocale(request.headers.get("Accept-Language"))).catch(() => console.error("Unable to issue registration verification")));
           if (requireVerified) return json2({ account: account2, verificationRequired: true }, 201);
         } else {
           const row = await DB.prepare("SELECT * FROM users WHERE email=? AND NOT EXISTS (SELECT 1 FROM account_suspensions WHERE user_id=users.id)").bind(email).first();
