@@ -13,7 +13,7 @@ const mail = [];
 const google = process.argv.includes("--google");
 const fixture = google ? await generateKeyPair("RS256") : null;
 const testKeys = fixture ? createLocalJWKSet({ keys: [await exportJWK(fixture.publicKey)] }) : null;
-const audience = "local-google-audience";
+const audience = "local-google-audience.apps.googleusercontent.com";
 let mailReady = false;
 const responseSamples = [];
 const runtime = new Miniflare({
@@ -21,7 +21,7 @@ const runtime = new Miniflare({
   modules: true,
   scriptPath: fileURLToPath(new URL("server/worker.mjs", root)),
   d1Databases: ["DB"],
-  bindings: { IRON_REQUIRE_VERIFIED_EMAIL: "1", IRON_PUBLIC_ORIGIN: base },
+  bindings: { IRON_REQUIRE_VERIFIED_EMAIL: "1", IRON_PUBLIC_ORIGIN: base, ...(google && { GOOGLE_WEB_CLIENT_ID: audience }) },
   serviceBindings: {
     ...(google && { IRON_GOOGLE: async (request) => {
       const { token, nonce } = await request.json();
@@ -140,6 +140,7 @@ print(json.dumps(statements))
     });
   }
 
+  assert.equal((await api("auth/google/web/config", 200)).value.clientId, google ? audience : null);
   if (google) {
     const googleRoute = (platform, action) => `auth/google/${platform}/${action}`;
     async function credential(nonce, email = user.email) {

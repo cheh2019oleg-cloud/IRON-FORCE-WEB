@@ -13,3 +13,5 @@
 Передавайте ID token Google у полі credential. Зберігайте наявний механізм Android Keystore та ротації refresh token. Код 400 `invalid_challenge` означає, що потрібно почати новий challenge; 401 `credentials` покриває також акаунт без прив’язки; 409 `identity_conflict` виникає, якщо акаунт або Google subject уже мають іншу прив’язку; 503 означає, що інтеграція недоступна. За відсутності Google або прив’язки доступний звичайний парольний вхід.
 
 WEB використовує маршрути `/api/v1/auth/google/web/{action}`, точний Origin і чинні cookie. На login повертається `{"account":{…}}` із серверною session cookie. Ідентифікатор акаунта однаковий на WEB і Android.
+
+З майбутнім WEB-розгортанням додається `GET /api/v1/auth/google/web/config` з `{"clientId":null}` або публічним WEB client ID. Це доповнення WEB і його не потрібно викликати з Android. Наявний набір 84/110 збережено. Поточний Android main на `17f0079` використовує `ua.ironforce.app`; для OAuth Android client потрібний SHA‑1 сертифіката фактично встановленої збірки.

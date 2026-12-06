@@ -1658,7 +1658,7 @@ async function webLogin(db, account, authorizedHash, tokenHash, url, status) {
   return json2({ account: account }, status, { "Set-Cookie": sessionCookie(newToken, maxAge, url) });
 }
 var worker_default = {
-  async fetch(request, { DB, IRON_ADMIN_USER_ID, IRON_ADMIN_TOTP_SECRET, IRON_AI_LOCAL_KEY, IRON_MODEL, AI, IRON_AI_DAILY_LIMIT, IRON_REQUIRE_VERIFIED_EMAIL, IRON_MAIL_API_KEY, IRON_MAIL_FROM, IRON_PUBLIC_ORIGIN, IRON_MAIL, IRON_GOOGLE }, execution) {
+  async fetch(request, { DB, IRON_ADMIN_USER_ID, IRON_ADMIN_TOTP_SECRET, IRON_AI_LOCAL_KEY, IRON_MODEL, AI, IRON_AI_DAILY_LIMIT, IRON_REQUIRE_VERIFIED_EMAIL, IRON_MAIL_API_KEY, IRON_MAIL_FROM, IRON_PUBLIC_ORIGIN, IRON_MAIL, IRON_GOOGLE, GOOGLE_WEB_CLIENT_ID }, execution) {
     try {
       const url = new URL(request.url);
       const path = url.pathname;
@@ -1670,6 +1670,12 @@ var worker_default = {
         } catch {
           return json2({ status: "database_unavailable" }, 503);
         }
+      }
+      const googleWebConfigured = IRON_GOOGLE && typeof GOOGLE_WEB_CLIENT_ID === "string" &&
+        /^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(GOOGLE_WEB_CLIENT_ID) &&
+        url.origin === linkOrigin({ origin: IRON_PUBLIC_ORIGIN });
+      if (method === "GET" && path === "/api/v1/auth/google/web/config") {
+        return json2({ clientId: googleWebConfigured ? GOOGLE_WEB_CLIENT_ID : null });
       }
       const googleRoute = method === "POST" && path.match(/^\/api\/v1\/auth\/google\/(web|mobile)\/(challenge|link|login)$/);
       const nativeGoogle = googleRoute && googleRoute[1] === "mobile";
@@ -1799,8 +1805,8 @@ var worker_default = {
       if (authorization && !account) return fail2("unauthorized", 401);
       if (requireVerified && account && !await verification(DB, account.id)) return fail2("verification_required", 403);
       if (googleRoute) {
-        if (!IRON_GOOGLE) return fail2("unavailable", 503);
         const [, platform, action] = googleRoute;
+        if (!IRON_GOOGLE || (platform === "web" && !googleWebConfigured)) return fail2("unavailable", 503);
         if (platform === "web" && authorization) return fail2("origin", 403);
         if (action === "login" && authorization) return fail2("origin", 403);
         const input = await body();
