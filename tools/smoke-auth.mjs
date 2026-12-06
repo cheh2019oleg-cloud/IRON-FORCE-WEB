@@ -213,7 +213,9 @@ print(json.dumps(statements))
     assert.equal(googleMobile.value.account.id, web.value.account.id);
     const records = await api("workouts", 200, { bearer: googleMobile.value.accessToken });
     assert.ok(records.value.workouts.some((entry) => entry.id === workout.value.workout.id));
-    console.log("Google challenge isolation, linking, replay rejection, and shared WEB/Android sessions passed.");
+    await db.prepare("DROP TABLE google_challenges").run();
+    assert.equal((await api("ready", 503)).value.status, "database_unavailable");
+    console.log("Google challenge isolation, linking, replay rejection, shared session contract, and schema readiness passed.");
   }
 
   if (ai) {

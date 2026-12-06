@@ -1768,7 +1768,11 @@ var worker_default = {
             DB.prepare("SELECT 1 FROM mobile_sessions LIMIT 1"),
             DB.prepare("SELECT admission_paused FROM rooms LIMIT 1"),
             DB.prepare("SELECT 1 FROM comment_reports LIMIT 1"),
-            DB.prepare("SELECT 1 FROM event_results LIMIT 1")
+            DB.prepare("SELECT 1 FROM event_results LIMIT 1"),
+            ...googleWebConfigured ? [
+              DB.prepare("SELECT 1 FROM google_identities LIMIT 1"),
+              DB.prepare("SELECT 1 FROM google_challenges LIMIT 1")
+            ] : []
           ]);
         } catch {
           return json2({ status: "database_unavailable" }, 503);
