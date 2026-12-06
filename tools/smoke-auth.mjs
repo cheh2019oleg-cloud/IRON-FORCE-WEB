@@ -244,10 +244,14 @@ print(json.dumps(statements))
     assert.equal(first.engine, "model");
     assert.equal(first.items[0].exercise, "bridge");
     assert.equal(first.volume, "lighter");
-    const coach = await guidance("en", { assignment });
+    await db.prepare("INSERT INTO room_members VALUES (?,?)").bind(roomId, web.value.account.id).run();
+    const coach = await guidance("en");
     assert.equal(coach.mode, "coach");
     assert.equal(coach.focus, "sessions");
+    assert.equal(coach.report.id, assignment);
     assert.equal(coach.report.title, "PRIVATE fixture title");
+    assert.equal(Object.hasOwn(coach, "items"), false);
+    await db.prepare("DELETE FROM room_members WHERE room_id=? AND user_id=?").bind(roomId, web.value.account.id).run();
     assert.equal((await guidance("ru")).items[0].exercise, "wall-pushup");
     assert.equal((await guidance("zh-Hant")).engine, "rules");
     assert.equal((await guidance("uk", {}, otherWeb.cookie)).engine, "rules");

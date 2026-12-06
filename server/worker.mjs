@@ -1146,9 +1146,19 @@ async function training({ db, account, path, method, read, localModelKey, modelG
   }
   if (path === "/api/v1/training/guidance" && method === "POST") {
     const input = await read();
-    const assignment = text(input.assignment);
-    const coachReport = role === "coach" && !!assignment;
+    const requestedAssignment = text(input.assignment);
+    const coachReport = role === "coach" && !!requestedAssignment;
     if (role !== "athlete" && !coachReport) return fail("role", 403);
+    let assignment = requestedAssignment;
+    if (role === "athlete" && !assignment) {
+      const active = await db.prepare(`SELECT a.id FROM plan_assignments a
+        JOIN rooms r ON r.id=a.room_id AND r.owner_id=a.coach_id
+        JOIN room_members m ON m.room_id=a.room_id AND m.user_id=a.athlete_id
+        WHERE a.athlete_id=?
+          AND NOT EXISTS(SELECT 1 FROM account_suspensions s WHERE s.user_id=a.coach_id)
+        ORDER BY a.created_at DESC,a.id LIMIT 1`).bind(user).first();
+      assignment = active?.id ?? "";
+    }
     const locale = locales.includes(input.locale) ? input.locale : "uk";
     const dailyLimit = /^(?:[1-9]|[1-9][0-9]|100)$/.test(cloudAIDailyLimit ?? "") ? Number(cloudAIDailyLimit) : 0;
     const cloud = cloudAI && dailyLimit > 0 ? cloudAI : void 0;

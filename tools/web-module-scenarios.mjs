@@ -127,6 +127,10 @@ export async function checkWebModules(api, mailToken, { user, web, otherWeb, app
     plan: plan.id, room: room.id, athlete: web.value.account.id,
   } });
   const [assignment] = (await api("training/assignments", 200, { cookie: web.cookie })).value.assignments;
+  const { value: automatic } = await api("training/guidance", 200, { cookie: web.cookie, data: { assignment: "" } });
+  assert.equal(automatic.mode, "coach");
+  assert.equal(automatic.report.id, assignment.id);
+  assert.equal(Object.hasOwn(automatic, "items"), false);
   const guidance = (cookie, expected) => api("training/guidance", expected, { cookie, data: { assignment: assignment.id } });
   const complete = (day, minutes) => api("training/complete", 201, { cookie: web.cookie, data: { id: assignment.id, date: day, minutes } });
   const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
