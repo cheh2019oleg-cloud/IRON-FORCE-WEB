@@ -1712,7 +1712,17 @@ var worker_default = {
         } catch {
           return json2({ status: "database_unavailable" }, 503);
         }
-        const ready = !requireVerified || mailReady(mail);
+        let ready = !requireVerified || mailReady(mail);
+        if (ready && requireVerified && mail.transport) {
+          try {
+            const result = await mail.transport.fetch(new Request("https://iron-mail.internal/ready", {
+              signal: AbortSignal.timeout(4500)
+            }));
+            ready = result.status === 204;
+          } catch {
+            ready = false;
+          }
+        }
         return json2({ status: ready ? "ready" : "configuration_required" }, ready ? 200 : 503);
       }
       if (method === "POST" && path.startsWith("/api/v1/auth/email/")) {

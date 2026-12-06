@@ -1,17 +1,26 @@
 # Google для IRON FORCE
 
-## Корпоративна пошта
+## Дії власника для Gmail
 
-Локально перевірено адаптер Gmail API у `server/google/gmail-transport.ts`. Він використовує серверний refresh token, фіксованого відправника та MIME UTF‑8. Окремий Worker передбачає внутрішню прив’язку IRON_MAIL. Публічні URL у його конфігурації вимкнені.
+1. У [Google Cloud Console](https://console.cloud.google.com/) відкрийте проєкт IRON FORCE або створіть його під своїм акаунтом. У **APIs & Services → Library** увімкніть **Gmail API**.
+2. У **Google Auth Platform → Branding** задайте назву IRON FORCE та контактні адреси. У **Audience** виберіть **External**. Поки застосунок у режимі Testing, додайте `broadsai.office@gmail.com` у **Test users**. У **Data Access** додайте лише `https://www.googleapis.com/auth/gmail.send` для поштового клієнта. Перевірте вимоги до переходу в Production і верифікації sensitive scope. Refresh token для Gmail у режимі Testing спливає через сім днів. [Gmail scopes](https://developers.google.com/workspace/gmail/api/auth/scopes) · [Строк дії OAuth-токенів](https://developers.google.com/identity/protocols/oauth2/)
+3. У **Clients → Create client → Web application** створіть окремий клієнт **IRON FORCE Mail**. Для одноразового отримання токена через Google OAuth Playground додайте точний authorized redirect URI `https://developers.google.com/oauthplayground`.
+4. Відкрийте [Google OAuth Playground](https://developers.google.com/oauthplayground/). У ⚙ увімкніть **Use your own OAuth credentials**, задайте client ID і client secret клієнта Mail, **Access type: Offline**. На кроці 1 введіть scope `https://www.googleapis.com/auth/gmail.send`, натисніть **Authorize APIs** та підтвердьте дозвіл під `broadsai.office@gmail.com`. На кроці 2 натисніть **Exchange authorization code for tokens**. Збережіть Refresh token, client ID і client secret в захищеному сховищі Cloudflare. Не передавайте їх через чат, Git або журнали.
+5. Потрібні назви прив’язок: `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER`. Значення `GMAIL_SENDER` — `broadsai.office@gmail.com`. Зберігайте ці значення окремо від клієнта Google Sign-In.
 
-1. У контрольованому власником Google Cloud-проєкті ввімкніть Gmail API та налаштуйте OAuth-клієнт для серверного доступу. Підтвердьте `gmail.send` зі скриньки `broadsai.office@gmail.com` через узгоджений HTTPS callback з одноразовим state. Для постійної роботи перевірте статус публікації OAuth і вимоги Google. Testing видає refresh token Gmail на сім днів.
-2. Додайте `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN` та `GMAIL_SENDER` як секрети окремого Worker. Для тесту використовуйте ізольоване середовище, окремі облікові записи та дозволену адресу одержувача.
-3. Під’єднайте `IRON_MAIL` і чинний HTTPS `IRON_PUBLIC_ORIGIN` на ізольованому Worker IRON FORCE. Перевірте вхідні листи, проходження одноразових посилань та відкликання сесій після скидання. `/api/v1/ready` перевіряє наявність прив’язки та схеми. Фактичну доставку підтверджує окремий тест.
+[Налаштування Google Auth Platform](https://developers.google.com/identity/oauth2/web/guides/get-google-api-clientid) · [OAuth із серверним доступом](https://developers.google.com/identity/protocols/oauth2/web-server)
 
-## Google Sign-In
+## Дії власника для Google Sign-In
 
-Перевірку підпису, issuer, audience, nonce, строку дії та ідентифікатора Google реалізовано у `server/google/identity.ts`. На staging вона ще не має HTTP-маршруту.
+1. У **Google Auth Platform → Clients** створіть окремий **Web application** клієнт для входу. У **Authorized JavaScript origins** додайте точні HTTPS origins середовищ, у яких кнопка входу реально запускатиметься. Застосуйте production origin `https://broadsai.pp.ua` для production-клієнта після приймання. Для тестів додайте origin ізольованого середовища до окремого тестового клієнта. Вхід користувачів запитує лише OpenID, email і profile.
+2. У тому ж проєкті створіть клієнт типу **Android** із фактичним package name з Android Codex і SHA‑1 сертифіката, яким підписано встановлений APK. Для збірки, підписаної Google Play, використовуйте SHA‑1 **App signing key certificate**. Для іншого сертифіката тестової збірки створіть окремий Android-клієнт. У Credential Manager використовується **Web client ID**, що збігається з серверним audience.
+3. Власник може передати публічні client ID, package name і SHA‑1. Для створення й керування налаштуваннями потрібен доступ до відповідного Google Cloud-проєкту. [Android Credential Manager](https://developer.android.com/identity/sign-in/credential-manager-siwg-implementation) · [Серверна перевірка Google](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)
 
-- WEB використовує Google Identity Services. Android Codex використовує Credential Manager та серверний OAuth client ID. Потрібні дозволені WEB origins, Android applicationId і SHA‑1 релізного сертифіката.
-- Сервер видає прив’язаний до потоку одноразовий nonce, атомарно споживає його після перевірки токена й видає чинний формат вебсесії або мобільного access/refresh. Для Android, якщо Google вказує окремий azp, дозволяйте лише явно налаштований presenter відповідного релізного клієнта.
-- Таблиця зовнішніх ідентичностей має унікально прив’язувати Google sub до внутрішнього user_id. Збіг email сам собою не дає права на наявний акаунт. Для прив’язки використовуйте чинну сесію з повторною перевіркою або наявний процес відновлення. Парольну реєстрацію та стан підтвердження зберігайте.
+## Розгортання та перевірка в ізольованому середовищі
+
+Поштовий Worker із `wrangler.gmail.jsonc` використовує лише внутрішні маршрути `POST /send` і `GET /ready`. Публічні URL вимкнені. Після внесення секретів сервіс під’єднується як `IRON_MAIL` до ізольованого Worker IRON FORCE. Для посилань потрібний `IRON_PUBLIC_ORIGIN` цього середовища та `IRON_REQUIRE_VERIFIED_EMAIL=1`. Існуючий Cloudflare Email Routing і DNS не потрібні для Gmail API й не змінюються.
+
+1. `/api/v1/health` має повернути 200. `/api/v1/ready` перевіряє схему та можливість отримати Gmail access token через сервісну прив’язку. За відсутності конфігурації або відхиленої авторизації він повертає 503 `configuration_required`.
+2. Реєстрація тестової адреси має створити непідтверджений акаунт і доставити лист. Перевірте отримання, HTTPS-домен у посиланні, його одноразовість та успішний вхід після підтвердження.
+3. Запустіть скидання пароля, перевірте доставку, однократне використання й відкликання WEB- та Android-сесій. Позитивний `ready` перевіряє OAuth-авторизацію, а доставка підтверджується в скриньці одержувача.
+4. Перевірку підпису, issuer, audience, nonce, строку дії та Google sub реалізовано у `server/google/identity.ts`. Для завершення Sign-In потрібні маршрути з одноразовим серверним nonce, таблиця зовнішніх ідентичностей та видача наявних WEB/Android-сесій. Прив’язка до чинного акаунта має вимагати його підтвердження. Звичайна парольна реєстрація зберігається.

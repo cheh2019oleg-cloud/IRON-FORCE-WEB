@@ -38,6 +38,7 @@ function mailText(message: unknown, from: string) {
 export function createGmailTransport(env: GmailEnvironment, fetcher: typeof fetch = fetch) {
   let cached: Token | undefined;
   let refreshing: Promise<Token> | undefined;
+  let retryAfter = 0;
 
   async function refresh(signal: AbortSignal): Promise<Token> {
     const response = await fetcher("https://oauth2.googleapis.com/token", {
@@ -51,7 +52,10 @@ export function createGmailTransport(env: GmailEnvironment, fetcher: typeof fetc
       signal,
     });
     if (!response.ok) throw new Error("Gmail authorization unavailable");
-    const payload = await response.json() as { access_token?: unknown; expires_in?: unknown };
+    const payload = await response.json() as { access_token?: unknown; expires_in?: unknown; scope?: unknown };
+    if (typeof payload.scope === "string" && !payload.scope.split(/\s+/).includes("https://www.googleapis.com/auth/gmail.send")) {
+      throw new Error("Gmail send permission unavailable");
+    }
     if (typeof payload.access_token !== "string" || !payload.access_token ||
         typeof payload.expires_in !== "number" || !Number.isFinite(payload.expires_in) || payload.expires_in <= 0) {
       throw new Error("Invalid Gmail authorization response");
@@ -59,11 +63,34 @@ export function createGmailTransport(env: GmailEnvironment, fetcher: typeof fetc
     return { value: payload.access_token, expiresAt: Date.now() + payload.expires_in * 1000 };
   }
 
+  async function tokenFor(signal: AbortSignal): Promise<Token> {
+    if (cached && cached.expiresAt > Date.now() + 30000) return cached;
+    if (Date.now() < retryAfter) throw new Error("Gmail authorization temporarily unavailable");
+    refreshing ??= refresh(signal).then((token) => {
+      cached = token;
+      return token;
+    }).catch((error: unknown) => {
+      retryAfter = Date.now() + 30000;
+      throw error;
+    }).finally(() => { refreshing = undefined; });
+    return refreshing;
+  }
+
   return {
     async fetch(request: Request): Promise<Response> {
-      if (request.method !== "POST" || new URL(request.url).pathname !== "/send") return new Response(null, { status: 404 });
+      const path = new URL(request.url).pathname;
+      const readiness = request.method === "GET" && path === "/ready";
+      if (!readiness && !(request.method === "POST" && path === "/send")) return new Response(null, { status: 404 });
       if (!env.GMAIL_CLIENT_ID || !env.GMAIL_CLIENT_SECRET || !env.GMAIL_REFRESH_TOKEN || !address.test(env.GMAIL_SENDER || "")) {
         return new Response(null, { status: 503 });
+      }
+      if (readiness) {
+        try {
+          await tokenFor(AbortSignal.timeout(4000));
+          return new Response(null, { status: 204 });
+        } catch {
+          return new Response(null, { status: 503 });
+        }
       }
       let raw: string | null;
       try {
@@ -75,11 +102,7 @@ export function createGmailTransport(env: GmailEnvironment, fetcher: typeof fetc
 
       try {
         const signal = AbortSignal.timeout(6500);
-        if (!cached || cached.expiresAt <= Date.now() + 30000) {
-          refreshing ??= refresh(signal).then((token) => cached = token).finally(() => { refreshing = undefined; });
-          cached = await refreshing;
-        }
-        const token = cached;
+        const token = await tokenFor(signal);
         const sent = await fetcher("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
           method: "POST",
           headers: { Authorization: "Bearer " + token.value, "Content-Type": "application/json" },

@@ -8,6 +8,7 @@ import { Miniflare } from "miniflare";
 const root = new URL("../", import.meta.url);
 const base = "https://iron-force-recovery.invalid";
 const mail = [];
+let mailReady = false;
 const responseSamples = [];
 const runtime = new Miniflare({
   compatibilityDate: "2026-07-30",
@@ -17,6 +18,7 @@ const runtime = new Miniflare({
   bindings: { IRON_REQUIRE_VERIFIED_EMAIL: "1", IRON_PUBLIC_ORIGIN: base },
   serviceBindings: {
     IRON_MAIL: async (request) => {
+      if (new URL(request.url).pathname === "/ready") return new Response(null, { status: mailReady ? 204 : 503 });
       mail.push(await request.json());
       return new Response(null, { status: 204 });
     },
@@ -69,6 +71,8 @@ print(json.dumps(statements))
   const password = randomUUID();
   const user = { email: "athlete@recovery.invalid", name: "Recovery Athlete", role: "athlete", password };
   const other = { ...user, email: "other@recovery.invalid", name: "Recovery Other" };
+  assert.equal((await api("ready", 503)).value.status, "configuration_required");
+  mailReady = true;
   const ready = await api("ready", 200);
   assert.equal(ready.value.status, "ready");
 

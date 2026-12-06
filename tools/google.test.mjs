@@ -43,6 +43,9 @@ test("Gmail transport fixes the sender, encodes MIME and shares token refresh", 
     assert.equal(Buffer.from(body, "base64").toString(), "Одноразове посилання");
     return Response.json({ id: "fixture-message" });
   });
+  const ready = await transport.fetch(new Request("https://iron-mail.internal/ready"));
+  assert.equal(ready.status, 204);
+  assert.equal(sends, 0);
   const results = await Promise.all([transport.fetch(mail()), transport.fetch(mail())]);
   assert.deepEqual(results.map((result) => result.status), [204, 204]);
   assert.equal(refreshes, 1);
@@ -55,8 +58,14 @@ test("Gmail transport fixes the sender, encodes MIME and shares token refresh", 
 test("Gmail transport fails closed when authorization is missing or rejected", async () => {
   const unavailable = createGmailTransport({ ...env, GMAIL_REFRESH_TOKEN: "" }, () => assert.fail("Unexpected provider request"));
   assert.equal((await unavailable.fetch(mail())).status, 503);
-  const rejected = createGmailTransport(env, async () => new Response(null, { status: 401 }));
+  let attempts = 0;
+  const rejected = createGmailTransport(env, async () => {
+    attempts++;
+    return new Response(null, { status: 401 });
+  });
   assert.equal((await rejected.fetch(mail())).status, 502);
+  assert.equal((await rejected.fetch(new Request("https://iron-mail.internal/ready"))).status, 503);
+  assert.equal(attempts, 1);
 });
 
 test("Google identity verifies signature, nonce, issuer and audience", async () => {
