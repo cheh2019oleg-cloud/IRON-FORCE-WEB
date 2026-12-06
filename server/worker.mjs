@@ -1138,9 +1138,10 @@ async function training({ db, account, path, method, read, localModelKey, modelG
     return json({ days: results });
   }
   if (path === "/api/v1/training/guidance" && method === "POST") {
-    if (role !== "athlete") return fail("role", 403);
     const input = await read();
     const assignment = text(input.assignment);
+    const coachReport = role === "coach" && !!assignment;
+    if (role !== "athlete" && !coachReport) return fail("role", 403);
     const locale = locales.includes(input.locale) ? input.locale : "uk";
     const dailyLimit = /^(?:[1-9]|[1-9][0-9]|100)$/.test(cloudAIDailyLimit ?? "") ? Number(cloudAIDailyLimit) : 0;
     const cloud = cloudAI && dailyLimit > 0 ? cloudAI : void 0;
@@ -1195,8 +1196,14 @@ async function training({ db, account, path, method, read, localModelKey, modelG
       const result = await db.prepare(`SELECT a.id,a.title,COUNT(w.id) sessions,COALESCE(SUM(w.minutes),0) minutes,
         COALESCE(SUM(CASE WHEN w.completed_on BETWEEN ? AND ? THEN 1 ELSE 0 END),0) recentSessions,
         COALESCE(SUM(CASE WHEN w.completed_on BETWEEN ? AND ? THEN 1 ELSE 0 END),0) previousSessions
-        FROM plan_assignments a LEFT JOIN workouts w ON w.source_id=a.id AND w.user_id=a.athlete_id
-        WHERE a.id=? AND a.athlete_id=? GROUP BY a.id`).bind(dateOffset(-13), dateOffset(0), dateOffset(-27), dateOffset(-14), assignment, user).first();
+        FROM plan_assignments a
+        LEFT JOIN room_coach_consents c ON c.room_id=a.room_id AND c.user_id=a.athlete_id
+        LEFT JOIN workouts w ON w.source_id=a.id AND w.user_id=a.athlete_id
+          AND (?=0 OR w.created_at>=c.granted_at)
+        WHERE a.id=? AND ${coachReport ? `a.coach_id=? AND c.granted_at IS NOT NULL
+          AND EXISTS(SELECT 1 FROM rooms r WHERE r.id=a.room_id AND r.owner_id=a.coach_id)
+          AND NOT EXISTS(SELECT 1 FROM account_suspensions s WHERE s.user_id=a.athlete_id)` : "a.athlete_id=?"}
+        GROUP BY a.id`).bind(dateOffset(-13), dateOffset(0), dateOffset(-27), dateOffset(-14), Number(coachReport), assignment, user).first();
       if (!result) return fail("missing", 404);
       const allowedFocus = ["sessions", "minutes", ...result.recentSessions || result.previousSessions ? ["consistency"] : []];
       const focus = await generate({

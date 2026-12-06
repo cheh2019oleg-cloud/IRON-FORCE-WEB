@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { checkWebModules } from "./web-module-scenarios.mjs";
 import { Miniflare } from "miniflare";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { createGeminiWorker } from "../server/ai/gemini-worker.ts";
@@ -13,6 +14,7 @@ const base = "https://iron-force-recovery.invalid";
 const mail = [];
 const google = process.argv.includes("--google");
 const ai = process.argv.includes("--ai");
+const webModules = process.argv.includes("--web-modules");
 assert.ok(!google || !ai, "Run separate Google Sign-In and AI fixtures");
 let geminiCalls = 0;
 let cloudCalls = 0;
@@ -36,6 +38,11 @@ const runtime = new Miniflare({
   modules: true,
   scriptPath: fileURLToPath(new URL(ai ? "tools/worker-ai-fixture.mjs" : "server/worker.mjs", root)),
   d1Databases: ["DB"],
+  ...(webModules && { assets: {
+    directory: fileURLToPath(new URL("public/", root)),
+    routerConfig: { static_routing: { user_worker: ["/api/*"] }, has_user_worker: true },
+    assetConfig: { not_found_handling: "single-page-application" },
+  } }),
   bindings: { IRON_REQUIRE_VERIFIED_EMAIL: "1", IRON_PUBLIC_ORIGIN: base, ...(google && { GOOGLE_WEB_CLIENT_ID: audience }),
     ...(ai && { IRON_AI_GEMINI_TRIAL: "1", IRON_AI_GEMINI_DAILY_LIMIT: "3", IRON_AI_DAILY_LIMIT: "2" }) },
   serviceBindings: {
@@ -67,14 +74,13 @@ const runtime = new Miniflare({
 
 async function api(path, expected, { data, cookie, bearer, native = false, method } = {}) {
   const headers = {};
-  if (data) {
-    headers["Content-Type"] = "application/json";
-    if (!native && !bearer) headers.Origin = base;
-  }
+  const verb = method ?? (data ? "POST" : "GET");
+  if (data) headers["Content-Type"] = "application/json";
+  if (!native && !bearer && !["GET", "HEAD"].includes(verb)) headers.Origin = base;
   if (cookie) headers.Cookie = cookie;
   if (bearer) headers.Authorization = "Bearer " + bearer;
   const result = await runtime.dispatchFetch(base + "/api/v1/" + path, {
-    method: method ?? (data ? "POST" : "GET"),
+    method: verb,
     headers,
     body: data ? JSON.stringify(data) : undefined,
   });
@@ -234,6 +240,8 @@ print(json.dumps(statements))
     assert.equal(cloudCalls, 2);
     console.log("IRON AI tests passed: Gemini first, provider fallback, deterministic limits, both modes and four locales.");
   }
+
+  if (webModules) await checkWebModules(api, mailToken, { user, web, otherWeb, appOrigin: await runtime.ready });
 
   const rotated = await api("auth/mobile/refresh", 200, { native: true, data: { refreshToken: mobile.value.refreshToken } });
   await api("workouts", 401, { bearer: mobile.value.accessToken });
