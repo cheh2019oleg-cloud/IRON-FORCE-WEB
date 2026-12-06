@@ -87,11 +87,24 @@ export async function checkAthleteFlow(api, db, { web, otherWeb, origin }) {
     assert.equal(rowForToday.sessions, todayBefore.sessions + 1);
     assert.equal(rowForToday.minutes, todayBefore.minutes + 37);
 
+    const eco = page.locator("#eco-events");
+    await eco.locator("summary").click();
+    const activity = eco.locator("form").filter({ has: page.getByLabel("Activity type") });
+    await activity.getByLabel("Activity type").selectOption("plogging");
+    await activity.locator('input[name="date"]').fill(today);
+    await activity.locator('input[name="minutes"]').fill("32");
+    await activity.getByRole("button", { name: "Save", exact: true }).click();
+    const savedActivity = eco.locator(".functional-list").getByText("Plogging · " + today + " · 32 minutes");
+    await savedActivity.waitFor();
+    assert.deepEqual((await api("community/eco-activities", 200, { cookie: otherWeb.cookie })).value.activities, []);
+
     await page.reload();
     await entry.waitFor();
     await nutrition.locator("summary").click();
     await nutrition.locator("input[type=date]").fill(today);
     await nutrition.locator(".functional-list").getByText(meal, { exact: true }).waitFor();
+    await eco.locator("summary").click();
+    await savedActivity.waitFor();
     const saved = (await api("workouts", 200, { cookie: web.cookie })).value.workouts.find((workout) => workout.title === planName);
     await api("workouts/" + saved.id + "/sets", 404, { cookie: otherWeb.cookie });
     assert.deepEqual((await api("nutrition?day=" + today, 200, { cookie: otherWeb.cookie })).value.entries, []);

@@ -3,6 +3,79 @@ import { createHmac } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { chromium } from "playwright-core";
 
+async function checkRoomSchedule(api, db, origin, room, coach, athlete, outsider) {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
+    args: ["--disable-dev-shm-usage"],
+  });
+  const path = "rooms/" + room.id + "/schedule";
+  const calendar = "#schedule-" + room.id;
+  const scheduled = "Room browser training";
+  const cancelled = "Room browser cancellation";
+  const start = new Date(Date.now() + 3_600_000).toISOString().slice(0, 16);
+  const startsAt = Date.parse(start + "Z");
+
+  try {
+    async function openRoom(cookie, width) {
+      const page = await browser.newPage({
+        viewport: { width, height: 900 }, serviceWorkers: "block", timezoneId: "UTC",
+      });
+      await page.context().addCookies([{ name: "iron_session", value: cookie.split("=")[1], url: origin.href }]);
+      await page.addInitScript(() => localStorage.setItem("iron-locale", "en"));
+      await page.goto(new URL("/dashboard", origin).href);
+      await page.locator(calendar).locator("summary").click();
+      return page;
+    }
+    const coachPage = await openRoom(coach.cookie, 1440);
+    const coachCalendar = coachPage.locator(calendar);
+    for (const title of [scheduled, cancelled]) {
+      await coachCalendar.getByLabel("Event name").fill(title);
+      await coachCalendar.getByLabel("Session start").fill(start);
+      await coachCalendar.locator('input[name="duration"]').fill("45");
+      await coachCalendar.getByRole("button", { name: "Schedule session" }).click();
+      await coachCalendar.getByRole("heading", { name: title, exact: true }).waitFor();
+    }
+    const list = (await api(path, 200, { cookie: coach.cookie })).value.sessions;
+    const session = list.find(({ title }) => title === scheduled);
+    assert.equal(session.starts_at, startsAt);
+    assert.equal(session.duration_minutes, 45);
+
+    coachPage.once("dialog", (confirmation) => confirmation.accept());
+    const cancelledCard = coachCalendar.getByRole("article").filter({ hasText: cancelled });
+    await cancelledCard.getByRole("button", { name: "Cancel session" }).click();
+    await cancelledCard.getByText(/Cancelled/).waitFor();
+
+    const athletePage = await openRoom(athlete.cookie, 390);
+    const athleteCalendar = athletePage.locator(calendar);
+    await athleteCalendar.getByRole("heading", { name: scheduled, exact: true }).waitFor();
+    await athleteCalendar.getByRole("article").filter({ hasText: cancelled }).getByText(/Cancelled/).waitFor();
+    assert.equal(await athleteCalendar.getByRole("button", { name: "Schedule session" }).count(), 0);
+    await api(path, 404, { cookie: outsider.cookie });
+    const attendance = path + "/" + session.id + "/attendance";
+    const attendanceEditor = attendance + "/" + athlete.value.account.id;
+    await api(attendance, 403, { cookie: athlete.cookie });
+    await api(attendanceEditor, 404, { cookie: coach.cookie, method: "PUT", data: { status: "present" } });
+
+    // Age only this isolated fixture to exercise attendance without waiting an hour.
+    await db.prepare("UPDATE room_sessions SET starts_at=? WHERE id=? AND room_id=?")
+      .bind(Date.now() - 60_000, session.id, room.id).run();
+    await coachPage.reload();
+    await coachCalendar.locator("summary").click();
+    const card = coachCalendar.getByRole("article").filter({ hasText: scheduled });
+    await card.getByRole("button", { name: "Attendance" }).click();
+    await card.getByLabel(athlete.value.account.name).selectOption("present");
+    await card.getByRole("button", { name: "Save" }).click();
+    await card.getByRole("status").getByText("Saved", { exact: true }).waitFor();
+
+    await athletePage.reload();
+    await athleteCalendar.locator("summary").click();
+    await athleteCalendar.getByRole("article").filter({ hasText: scheduled }).getByText(/Present/).waitFor();
+  } finally {
+    await browser.close();
+  }
+  console.log("Room schedule passed in Chromium: coach scheduling, cancellation, attendance and the mobile athlete view.");
+}
+
 async function checkCoachBrowser(origin, cookie, revokeConsent) {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
@@ -66,6 +139,7 @@ async function checkHabitBrowser(origin, cookie) {
     const english = "Gambling-free day";
     await page.locator(".select-language select").selectOption("en");
     const picker = tracker.getByLabel("Habit template");
+    await picker.getByRole("option", { name: english }).waitFor({ state: "attached" });
     assert.equal(await picker.getByRole("option").count(), 9);
     await picker.selectOption({ label: english });
     const name = tracker.getByLabel("Habit name");
@@ -83,6 +157,7 @@ async function checkHabitBrowser(origin, cookie) {
     for (const [locale, label] of [["uk", "Шаблон звички"], ["ru", "Шаблон привычки"], ["zh-Hant", "習慣範本"]]) {
       await page.locator(".select-language select").selectOption(locale);
       const options = tracker.getByLabel(label).getByRole("option");
+      await options.last().waitFor({ state: "attached" });
       assert.equal(await options.count(), 9);
       await entry.waitFor();
     }
@@ -101,7 +176,7 @@ function adminCode() {
   return String(value % 1_000_000).padStart(6, "0");
 }
 
-export async function checkWebModules(api, mailToken, { user, web, otherWeb, appOrigin, adminCookie }) {
+export async function checkWebModules(api, db, mailToken, { user, web, otherWeb, appOrigin, adminCookie }) {
   const coachInput = { ...user, email: "coach@recovery.invalid", name: "Recovery Coach", role: "coach" };
   await api("register", 201, { data: coachInput });
   const token = await mailToken(coachInput.email, "verify");
@@ -118,6 +193,7 @@ export async function checkWebModules(api, mailToken, { user, web, otherWeb, app
   const memberView = (await api("rooms", 200, { cookie: web.cookie })).value.rooms;
   assert.equal(memberView.find((r) => r.id === room.id).invite, null);
   await api(roomApi + "/roster", 403, { cookie: web.cookie });
+  await checkRoomSchedule(api, db, appOrigin, room, coach, web, otherWeb);
   const roster = (await api("training/roster", 200, { cookie: coach.cookie })).value.members;
   assert.ok(roster.some((entry) => entry.athlete_id === web.value.account.id));
   const { plan } = (await api("training/plans", 201, {

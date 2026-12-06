@@ -265,12 +265,12 @@ print(json.dumps(statements))
       db.prepare("INSERT INTO users VALUES (?,?,'Recovery Owner','fixture','fixture','coach')").bind(adminFixture.id, "owner@recovery.invalid"),
       db.prepare("INSERT INTO account_settings (user_id,email_verified_at) VALUES (?,?)").bind(adminFixture.id, Date.now()),
       db.prepare("INSERT INTO sessions VALUES (?,?,?)").bind(
-        createHash("sha256").update(adminFixture.cookie.split("=")[1]).digest("hex"), adminFixture.id, Date.now() + 60_000,
+        createHash("sha256").update(adminFixture.cookie.split("=")[1]).digest("hex"), adminFixture.id, Date.now() + 900_000,
       ),
     ]);
     const appOrigin = await runtime.ready;
     await checkAthleteFlow(api, db, { web, otherWeb, origin: appOrigin });
-    await checkWebModules(api, mailToken, { user, web, otherWeb, appOrigin, adminCookie: adminFixture.cookie });
+    await checkWebModules(api, db, mailToken, { user, web, otherWeb, appOrigin, adminCookie: adminFixture.cookie });
     await checkAccountLocales(appOrigin, mailLink);
 
     const restored = await api("login", 200, { data: other });
