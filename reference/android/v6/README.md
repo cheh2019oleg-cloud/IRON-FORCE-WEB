@@ -7,3 +7,5 @@
 - Код Android створюється в окремій сесії Codex. Нативний APK у цьому сеансі не збирали.
 
 Стан staging під час перевірки — health HTTP 200, ready HTTP 503 з configuration_required. Політика підтвердження email активна. Перевірки Android Bearer і Sync виконано на ізольованому Worker з локальним транспортом пошти.
+
+Для IRON AI використовуйте той самий `POST /api/v1/training/guidance` для WEB та Android online. Провайдер і перехід на серверні правила визначаються Worker. Запити й відповіді V6 та значення `engine` не змінено. Офлайн Qwen не потребує Gemini API key і під’єднується окремо в Android.

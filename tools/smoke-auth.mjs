@@ -5,12 +5,27 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { Miniflare } from "miniflare";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
+import { createGeminiWorker } from "../server/ai/gemini-worker.ts";
 import { verifyGoogleIdentity } from "../server/google/identity.ts";
 
 const root = new URL("../", import.meta.url);
 const base = "https://iron-force-recovery.invalid";
 const mail = [];
 const google = process.argv.includes("--google");
+const ai = process.argv.includes("--ai");
+assert.ok(!google || !ai, "Run separate Google Sign-In and AI fixtures");
+let geminiCalls = 0;
+let cloudCalls = 0;
+const gemini = createGeminiWorker({ GEMINI_API_KEY: "test-provider-key" }, async (url, init) => {
+  assert.match(url, /models\/gemini-3\.5-flash-lite:generateContent$/);
+  assert.equal(init.headers["x-goog-api-key"], "test-provider-key");
+  const payload = JSON.parse(init.body);
+  assert.ok(!/fixture|sessions":|minutes":|recentSessions|email|password|@/.test(JSON.stringify(payload.contents)));
+  if (++geminiCalls === 3) return new Response(null, { status: 429 });
+  const schema = payload.generationConfig.responseJsonSchema;
+  const selected = schema.required.includes("focus") ? { focus: "sessions" } : { first: "bridge", volume: "standard" };
+  return Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(selected) }] } }] });
+});
 const fixture = google ? await generateKeyPair("RS256") : null;
 const testKeys = fixture ? createLocalJWKSet({ keys: [await exportJWK(fixture.publicKey)] }) : null;
 const audience = "local-google-audience.apps.googleusercontent.com";
@@ -19,10 +34,21 @@ const responseSamples = [];
 const runtime = new Miniflare({
   compatibilityDate: "2026-07-30",
   modules: true,
-  scriptPath: fileURLToPath(new URL("server/worker.mjs", root)),
+  scriptPath: fileURLToPath(new URL(ai ? "tools/worker-ai-fixture.mjs" : "server/worker.mjs", root)),
   d1Databases: ["DB"],
-  bindings: { IRON_REQUIRE_VERIFIED_EMAIL: "1", IRON_PUBLIC_ORIGIN: base, ...(google && { GOOGLE_WEB_CLIENT_ID: audience }) },
+  bindings: { IRON_REQUIRE_VERIFIED_EMAIL: "1", IRON_PUBLIC_ORIGIN: base, ...(google && { GOOGLE_WEB_CLIENT_ID: audience }),
+    ...(ai && { IRON_AI_GEMINI_TRIAL: "1", IRON_AI_GEMINI_DAILY_LIMIT: "3", IRON_AI_DAILY_LIMIT: "2" }) },
   serviceBindings: {
+    ...(ai && {
+      IRON_GEMINI: (request) => gemini.fetch(request),
+      IRON_AI_FIXTURE: async (request) => {
+        const payload = await request.json();
+        const input = JSON.parse(payload.messages[1].content);
+        assert.deepEqual(Object.keys(input).sort(), ["allowed", "mode"]);
+        return Response.json({ response: ++cloudCalls === 1 ?
+          { first: "wall-pushup", volume: "lighter" } : { unexpected: true } });
+      },
+    }),
     ...(google && { IRON_GOOGLE: async (request) => {
       const { token, nonce } = await request.json();
       try {
@@ -179,6 +205,34 @@ print(json.dumps(statements))
     const records = await api("workouts", 200, { bearer: googleMobile.value.accessToken });
     assert.ok(records.value.workouts.some((entry) => entry.id === workout.value.workout.id));
     console.log("Google challenge isolation, linking, replay rejection, and shared WEB/Android sessions passed.");
+  }
+
+  if (ai) {
+    const prefs = { goal: "strength", level: "beginner", equipment: "bodyweight" };
+    await api("training/profile", 200, { cookie: web.cookie, method: "PUT", data: prefs });
+    await api("training/profile", 200, { cookie: otherWeb.cookie, method: "PUT", data: prefs });
+    const coachId = randomUUID(), roomId = randomUUID(), assignment = randomUUID();
+    await db.batch([
+      db.prepare("INSERT INTO users VALUES (?,?,'Coach','test-hash','test-salt','coach')").bind(coachId, "coach@fixture.invalid"),
+      db.prepare("INSERT INTO rooms(id,owner_id,title,description,invite) VALUES (?,?,'Fixture room','Fixture','invite')").bind(roomId, coachId),
+      db.prepare("INSERT INTO plan_assignments VALUES (?,?,?,?,'PRIVATE fixture title','[]',1)").bind(assignment, web.value.account.id, coachId, roomId),
+    ]);
+    const guidance = async (locale, data = {}, cookie = web.cookie) =>
+      (await api("training/guidance", 200, { cookie, data: { model: true, locale, ...data } })).value;
+    const first = await guidance("uk");
+    assert.equal(first.engine, "model");
+    assert.equal(first.items[0].exercise, "bridge");
+    assert.equal(first.volume, "lighter");
+    const coach = await guidance("en", { assignment });
+    assert.equal(coach.mode, "coach");
+    assert.equal(coach.focus, "sessions");
+    assert.equal(coach.report.title, "PRIVATE fixture title");
+    assert.equal((await guidance("ru")).items[0].exercise, "wall-pushup");
+    assert.equal((await guidance("zh-Hant")).engine, "rules");
+    assert.equal((await guidance("uk", {}, otherWeb.cookie)).engine, "rules");
+    assert.equal(geminiCalls, 3);
+    assert.equal(cloudCalls, 2);
+    console.log("IRON AI tests passed: Gemini first, provider fallback, deterministic limits, both modes and four locales.");
   }
 
   const rotated = await api("auth/mobile/refresh", 200, { native: true, data: { refreshToken: mobile.value.refreshToken } });

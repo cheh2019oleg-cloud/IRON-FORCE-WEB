@@ -1059,7 +1059,7 @@ var pack = /* @__PURE__ */ __name((items) => {
   }
   return JSON.stringify(clean);
 }, "pack");
-async function training({ db, account, path, method, read, localModelKey, modelGateway, cloudAI, cloudAIDailyLimit }) {
+async function training({ db, account, path, method, read, localModelKey, modelGateway, cloudAI, cloudAIDailyLimit, geminiTrial, geminiDailyLimit, adminUserId }) {
   if (!/^\/api\/v1\/(training\/|sync\/snapshot$)/.test(path)) return;
   if (!account) return fail("unauthorized", 401);
   const user = account.id;
@@ -1144,23 +1144,53 @@ async function training({ db, account, path, method, read, localModelKey, modelG
     const locale = locales.includes(input.locale) ? input.locale : "uk";
     const dailyLimit = /^(?:[1-9]|[1-9][0-9]|100)$/.test(cloudAIDailyLimit ?? "") ? Number(cloudAIDailyLimit) : 0;
     const cloud = cloudAI && dailyLimit > 0 ? cloudAI : void 0;
-    const options = { locale, localKey: localModelKey, gateway: modelGateway, cloud };
-    let useModel = input.model === true && (!!localModelKey || !!modelGateway || !!cloud);
+    const geminiLimit = /^(?:[1-9]|[1-9][0-9]|100)$/.test(geminiDailyLimit ?? "") ? Number(geminiDailyLimit) : 0;
+    const gemini = geminiLimit && adminUserId && user === adminUserId.trim() ? geminiTrial : null;
+    const options = { locale, localKey: localModelKey, gateway: modelGateway };
+    let useModel = input.model === true && (!!localModelKey || !!modelGateway || !!cloud || !!gemini);
     if (useModel) {
       const now = Date.now(), bucket = "model:" + user;
       const quota = await db.prepare("INSERT INTO auth_budget VALUES (?,1,?) ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN expires_at<=? THEN 1 ELSE MIN(attempts+1,9) END, expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END RETURNING attempts").bind(bucket, now + 6e5, now, now).first();
       useModel = (quota?.attempts ?? 9) <= 8;
     }
-    async function canGenerate() {
-      if (!useModel || !cloud) return useModel;
+    async function reserveProvider(bucket, limit, expiry) {
       const now = Date.now();
-      const expires = (Math.floor(now / 864e5) + 1) * 864e5;
-      const permit = await db.prepare(`INSERT INTO auth_budget VALUES ('model:cloud',1,?)
+      const permit = await db.prepare(`INSERT INTO auth_budget VALUES (?,1,?)
         ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN expires_at<=? THEN 1 ELSE attempts+1 END,
-        expires_at=excluded.expires_at WHERE expires_at<=? OR attempts<? RETURNING attempts`).bind(expires, now, now, dailyLimit).first();
+        expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END
+        WHERE expires_at<=? OR attempts<? RETURNING attempts`).bind(bucket, expiry, now, now, now, limit).first();
       return !!permit;
     }
-    __name(canGenerate, "canGenerate");
+
+    async function generate(modelInput) {
+      if (!useModel) return null;
+      if (gemini && await reserveProvider("model:gemini", geminiLimit, Date.now() + 864e5)) {
+        try {
+          const payload = modelInput.mode === "coach" ? { mode: "coach", locale } :
+            { mode: "independent", locale, choices: modelInput.allowed };
+          const response = await gemini.fetch(new Request("https://iron-gemini.internal/suggest", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(4500), body: JSON.stringify(payload)
+          }));
+          if (response.ok) {
+            const value = await response.json();
+            if (modelInput.mode === "coach" && modelInput.allowedFocus.includes(value?.focus)) return value.focus;
+            if (modelInput.mode === "independent" && modelInput.allowed.includes(value?.first) &&
+                ["lighter", "standard"].includes(value?.volume)) return { first: value.first, volume: value.volume };
+          }
+        } catch {
+          // The following provider remains available on transport or JSON failure.
+        }
+      }
+      const utcReset = (Math.floor(Date.now() / 864e5) + 1) * 864e5;
+      if (cloud && await reserveProvider("model:cloud", dailyLimit, utcReset)) {
+        const publicSelection = modelInput.mode === "coach" ? { mode: "coach", allowedFocus: modelInput.allowedFocus } :
+          { mode: "independent", allowed: modelInput.allowed };
+        const output = await modelResult(publicSelection, { ...options, cloud });
+        if (output !== null) return output;
+      }
+      return await modelResult(modelInput, options);
+    }
     if (assignment) {
       const result = await db.prepare(`SELECT a.id,a.title,COUNT(w.id) sessions,COALESCE(SUM(w.minutes),0) minutes,
         COALESCE(SUM(CASE WHEN w.completed_on BETWEEN ? AND ? THEN 1 ELSE 0 END),0) recentSessions,
@@ -1169,14 +1199,14 @@ async function training({ db, account, path, method, read, localModelKey, modelG
         WHERE a.id=? AND a.athlete_id=? GROUP BY a.id`).bind(dateOffset(-13), dateOffset(0), dateOffset(-27), dateOffset(-14), assignment, user).first();
       if (!result) return fail("missing", 404);
       const allowedFocus = ["sessions", "minutes", ...result.recentSessions || result.previousSessions ? ["consistency"] : []];
-      const focus = await canGenerate() ? await modelResult({
+      const focus = await generate({
         mode: "coach",
         sessions: result.sessions,
         minutes: result.minutes,
         recentSessions: result.recentSessions,
         previousSessions: result.previousSessions,
         allowedFocus
-      }, options) : null;
+      });
       return json({ engine: focus ? "model" : "rules", mode: "coach", report: result, ...focus ? { focus } : {} });
     }
     const prefs = await profile().first();
@@ -1184,7 +1214,7 @@ async function training({ db, account, path, method, read, localModelKey, modelG
     const library = prefs.goal === "mobility" ? ["bird-dog", "bridge", "dead-bug", "calf-raise"] : prefs.goal === "conditioning" ? ["march", "squat", "wall-pushup", "bird-dog"] : prefs.equipment === "dumbbells" ? ["squat", "row", "rdl", "wall-pushup"] : ["squat", "wall-pushup", "bandless-row", "bridge"];
     const activity = await db.prepare("SELECT COUNT(*) sessions FROM workouts WHERE user_id=? AND completed_on BETWEEN ? AND ?").bind(user, dateOffset(-6), dateOffset(0)).first();
     const recentSessions = activity?.sessions ?? 0;
-    const selection = await canGenerate() ? await modelResult({ mode: "independent", goal: prefs.goal, level: prefs.level, equipment: prefs.equipment, allowed: library, recentSessions }, options) : null;
+    const selection = await generate({ mode: "independent", goal: prefs.goal, level: prefs.level, equipment: prefs.equipment, allowed: library, recentSessions });
     const first = selection?.first;
     const ordered = first ? [first, ...library.filter((exercise) => exercise !== first)] : library;
     const lighter = prefs.level === "beginner" || recentSessions >= 4 || selection?.volume === "lighter";
@@ -1658,7 +1688,7 @@ async function webLogin(db, account, authorizedHash, tokenHash, url, status) {
   return json2({ account: account }, status, { "Set-Cookie": sessionCookie(newToken, maxAge, url) });
 }
 var worker_default = {
-  async fetch(request, { DB, IRON_ADMIN_USER_ID, IRON_ADMIN_TOTP_SECRET, IRON_AI_LOCAL_KEY, IRON_MODEL, AI, IRON_AI_DAILY_LIMIT, IRON_REQUIRE_VERIFIED_EMAIL, IRON_MAIL_API_KEY, IRON_MAIL_FROM, IRON_PUBLIC_ORIGIN, IRON_MAIL, IRON_GOOGLE, GOOGLE_WEB_CLIENT_ID }, execution) {
+  async fetch(request, { DB, IRON_ADMIN_USER_ID, IRON_ADMIN_TOTP_SECRET, IRON_AI_LOCAL_KEY, IRON_MODEL, AI, IRON_AI_DAILY_LIMIT, IRON_REQUIRE_VERIFIED_EMAIL, IRON_MAIL_API_KEY, IRON_MAIL_FROM, IRON_PUBLIC_ORIGIN, IRON_MAIL, IRON_GOOGLE, GOOGLE_WEB_CLIENT_ID, IRON_GEMINI, IRON_AI_GEMINI_TRIAL, IRON_AI_GEMINI_DAILY_LIMIT }, execution) {
     try {
       const url = new URL(request.url);
       const path = url.pathname;
@@ -1877,7 +1907,7 @@ var worker_default = {
       if (path === "/api/v1/auth/devices" || path.startsWith("/api/v1/auth/devices/")) {
         return account ? await mobileDevices(DB, account, path, method) : fail2("unauthorized", 401);
       }
-      const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: AI, cloudAIDailyLimit: IRON_AI_DAILY_LIMIT };
+      const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: AI, cloudAIDailyLimit: IRON_AI_DAILY_LIMIT, geminiTrial: IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT };
       const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await level(context) ?? await training(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await community(context, url) ?? await admin(context);
       if (moduleResponse) return moduleResponse;
       if (path === "/api/v1/me" && method === "GET") return json2({ account: account || null });
