@@ -1,6 +1,51 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
+async function checkAnatomy(page) {
+  const section = page.locator("#iron-anatomy");
+  await section.locator("summary").click();
+  await section.getByRole("button", { name: "The anatomy of movement and muscle engagement." }).first().click();
+  const model = section.locator(".anatomy-tools");
+  const canvas = model.locator("canvas");
+  await canvas.waitFor();
+  await model.getByRole("button", { name: "Side", exact: true }).click();
+  assert.equal(await model.getByLabel("Rotate model").inputValue(), "90");
+  await model.getByRole("button", { name: "Skeletal view" }).click();
+  await model.getByRole("button", { name: "Skeletal view", pressed: true }).waitFor();
+  await model.locator("select").selectOption("bridge");
+  await model.getByRole("button", { name: "Animate exercise" }).click();
+  await model.getByLabel("Animation speed").waitFor();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const bounds = await canvas.boundingBox();
+    assert.ok(bounds && bounds.width > 100 && bounds.height > 100);
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
+  }
+  await model.getByRole("button", { name: "Animate exercise", pressed: true }).click();
+}
+
+async function checkZeroEquipment(page, origin) {
+  await page.goto(origin.href);
+  const circuit = page.locator("#zero .zero-details");
+  await circuit.locator("summary").click();
+  assert.ok(await circuit.locator(".functional-list li").count() > 0);
+  await page.clock.install();
+  const time = circuit.locator("output");
+  const initial = await time.innerText();
+  await circuit.getByRole("button", { name: "Start timer" }).click();
+  await page.clock.runFor(1_250);
+  assert.notEqual(await time.innerText(), initial);
+  await circuit.getByRole("button", { name: "Pause", exact: true }).click();
+  const paused = await time.innerText();
+  await page.clock.runFor(1_250);
+  assert.equal(await time.innerText(), paused);
+  await circuit.getByRole("button", { name: "Count a round" }).click();
+  await circuit.getByText("Rounds: 1", { exact: true }).waitFor();
+  await circuit.getByRole("button", { name: "Reset", exact: true }).click();
+  await circuit.getByText("Rounds: 0", { exact: true }).waitFor();
+  assert.equal(await time.innerText(), initial);
+}
+
 export async function checkAthleteFlow(api, db, { web, otherWeb, origin }) {
   const athlete = web.value.account.id;
   await db.prepare(`WITH RECURSIVE history(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM history WHERE n<101)
@@ -17,7 +62,7 @@ export async function checkAthleteFlow(api, db, { web, otherWeb, origin }) {
 
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
-    args: ["--disable-dev-shm-usage"],
+    args: ["--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
 
@@ -108,9 +153,11 @@ export async function checkAthleteFlow(api, db, { web, otherWeb, origin }) {
     const saved = (await api("workouts", 200, { cookie: web.cookie })).value.workouts.find((workout) => workout.title === planName);
     await api("workouts/" + saved.id + "/sets", 404, { cookie: otherWeb.cookie });
     assert.deepEqual((await api("nutrition?day=" + today, 200, { cookie: otherWeb.cookie })).value.entries, []);
+    await checkAnatomy(page);
+    await checkZeroEquipment(page, origin);
   } finally {
     await browser.close();
   }
 
-  console.log("Athlete WEB flow passed: personal plan, repeat-safe completion, workout sets, nutrition, analytics, and complete history totals.");
+  console.log("Athlete WEB flow passed: planning, completion, sets, nutrition, analytics, history, private eco journal, Anatomy and Zero Equipment.");
 }
