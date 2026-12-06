@@ -1,0 +1,28 @@
+"""Update the service worker cache and checksums after a reviewed web build."""
+from pathlib import Path
+import hashlib
+import json
+import re
+
+root = Path(__file__).resolve().parents[1]
+public = root / "public"
+inventory_path = root / "reference/assets.json"
+inventory = json.loads(inventory_path.read_text())
+hash_file = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+assets = {
+    file.relative_to(public).as_posix(): hash_file(file)
+    for file in sorted(public.rglob("*")) if file.is_file() and file.name != "service-worker.js"
+}
+service_worker = public / "service-worker.js"
+source = service_worker.read_text()
+paths = json.loads(re.search(r"new Set\((\[.*?\])\)", source)[1])
+if "/assets/hero.js" not in paths:
+    paths.append("/assets/hero.js")
+cache_key = hashlib.sha256(json.dumps(assets, sort_keys=True).encode()).hexdigest()[:16]
+source = re.sub(r"const name = prefix \+ '[0-9a-f]+';", f"const name = prefix + '{cache_key}';", source)
+source = re.sub(r"new Set\(\[.*?\]\)", f"new Set({json.dumps(paths, separators=(',', ':'))})", source)
+service_worker.write_text(source)
+assets["service-worker.js"] = hash_file(service_worker)
+inventory["files"] = dict(sorted(assets.items()))
+inventory["note"] = "Local checkpoint checksums. The original staging bytes are preserved in commit 59fa27f."
+inventory_path.write_text(json.dumps(inventory, ensure_ascii=False, indent=2) + "\n")

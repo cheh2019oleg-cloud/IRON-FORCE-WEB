@@ -7,10 +7,19 @@
     "db:local": "wrangler d1 execute iron-force-recovery-local --local --file database/schema.sql --persist-to .local-state",
     "dev": "wrangler dev --local --ip 127.0.0.1 --port 3000 --persist-to .local-state",
     "smoke": "node tools/smoke.mjs",
-    "smoke:auth": "node tools/smoke-auth.mjs"
+    "smoke:auth": "node tools/smoke-auth.mjs",
+    "build:web": "tsc -p tsconfig.web.json && python3 tools/update-web-inventory.py",
+    "test:google": "tsc -p tsconfig.google.json && node --test tools/google.test.mjs",
+    "test:hero": "node tools/check-hero.mjs"
   },
   "devDependencies": {
+    "@types/react": "19.3.3",
     "miniflare": "4.20260730.0",
+    "playwright-core": "1.65.2",
+    "typescript": "6.0.3",
     "wrangler": "4.171.0"
+  },
+  "dependencies": {
+    "jose": "6.3.0"
   }
 }

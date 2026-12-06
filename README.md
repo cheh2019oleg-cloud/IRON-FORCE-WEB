@@ -16,3 +16,9 @@ npm run dev
 - `reference/android/` містить історичні пакети та доступний для читання контракт V2.
 
 Інструкції щодо походження, обмежень і продовження роботи наведено в [RECOVERY.md](RECOVERY.md).
+
+## Наступний контрольний етап
+
+`src/web/hero.ts` — перший відновлений React-компонент на TypeScript. Команда `npm run build:web` компілює його та оновлює PWA-кеш і контрольні суми. `npm run test:hero` перевіряє розмітку і два діалоги проти базового Git-коміту в Chromium. Якщо Chromium встановлено в іншому місці, задайте `CHROMIUM_PATH`. У клоні Git bundle є потрібний базовий коміт.
+
+Міграції перевіряються через `python3 tools/check-migrations.py`, контракт Android V6 через `python3 tools/check-android-contract.py`, а Google-модулі через `npm run test:google`. Кроки налаштування описано в [GOOGLE_INTEGRATION.md](GOOGLE_INTEGRATION.md), приватне збереження — у [PUBLISH.md](PUBLISH.md).

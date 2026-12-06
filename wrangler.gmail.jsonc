@@ -1,0 +1,9 @@
+{
+  // The public workers.dev address and preview URLs stay disabled.
+  // Bind this worker privately to IRON_MAIL when the mailbox is authorized.
+  "name": "iron-force-gmail-transport",
+  "main": "server/google/gmail-transport.ts",
+  "compatibility_date": "2026-12-05",
+  "workers_dev": false,
+  "preview_urls": false
+}
