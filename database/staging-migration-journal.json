@@ -1,0 +1,112 @@
+[
+  {
+    "id": 1,
+    "name": "0001_core.sql",
+    "applied_at": "2026-12-06 00:01:42"
+  },
+  {
+    "id": 2,
+    "name": "0002_rooms.sql",
+    "applied_at": "2026-12-06 00:01:43"
+  },
+  {
+    "id": 3,
+    "name": "0003_auth_budget.sql",
+    "applied_at": "2026-12-06 00:01:43"
+  },
+  {
+    "id": 4,
+    "name": "0004_habits.sql",
+    "applied_at": "2026-12-06 00:01:43"
+  },
+  {
+    "id": 5,
+    "name": "0005_coach_profiles.sql",
+    "applied_at": "2026-12-06 00:01:43"
+  },
+  {
+    "id": 6,
+    "name": "0006_room_accent.sql",
+    "applied_at": "2026-12-06 00:01:44"
+  },
+  {
+    "id": 7,
+    "name": "0007_training.sql",
+    "applied_at": "2026-12-06 00:01:44"
+  },
+  {
+    "id": 8,
+    "name": "0008_community.sql",
+    "applied_at": "2026-12-06 00:01:45"
+  },
+  {
+    "id": 9,
+    "name": "0009_account_status.sql",
+    "applied_at": "2026-12-06 00:01:45"
+  },
+  {
+    "id": 10,
+    "name": "0010_mobile_sessions.sql",
+    "applied_at": "2026-12-06 00:01:45"
+  },
+  {
+    "id": 11,
+    "name": "0011_sync.sql",
+    "applied_at": "2026-12-06 00:01:45"
+  },
+  {
+    "id": 12,
+    "name": "0012_room_revocation.sql",
+    "applied_at": "2026-12-06 00:01:46"
+  },
+  {
+    "id": 13,
+    "name": "0013_sync_trigger_upsert.sql",
+    "applied_at": "2026-12-06 00:01:46"
+  },
+  {
+    "id": 14,
+    "name": "0014_account_lifecycle.sql",
+    "applied_at": "2026-12-06 00:01:47"
+  },
+  {
+    "id": 15,
+    "name": "0015_athlete_diary.sql",
+    "applied_at": "2026-12-06 00:01:47"
+  },
+  {
+    "id": 16,
+    "name": "0016_support.sql",
+    "applied_at": "2026-12-06 00:01:47"
+  },
+  {
+    "id": 17,
+    "name": "0017_diary_sync.sql",
+    "applied_at": "2026-12-06 00:01:47"
+  },
+  {
+    "id": 18,
+    "name": "0018_room_operations.sql",
+    "applied_at": "2026-12-06 00:01:48"
+  },
+  {
+    "id": 19,
+    "name": "0019_community_results.sql",
+    "applied_at": "2026-12-06 00:01:48"
+  },
+  {
+    "id": 20,
+    "name": "0020_comment_moderation.sql",
+    "applied_at": "2026-12-06 00:01:48"
+  },
+  {
+    "id": 21,
+    "name": "0021_event_result_sync.sql",
+    "applied_at": "2026-12-06 00:01:49"
+  },
+  {
+    "id": 22,
+    "name": "0022_room_admission.sql",
+    "applied_at": "2026-12-06 00:01:49"
+  }
+]

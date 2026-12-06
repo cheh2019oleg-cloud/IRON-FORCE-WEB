@@ -1,0 +1,503 @@
+PRAGMA foreign_keys=ON;
+
+CREATE TABLE "d1_migrations"(
+		id         INTEGER PRIMARY KEY AUTOINCREMENT,
+		name       TEXT UNIQUE,
+		applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+CREATE TABLE users (
+ id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+ password_hash TEXT NOT NULL, salt TEXT NOT NULL,
+ role TEXT NOT NULL CHECK (role IN ('athlete','coach'))
+);
+
+CREATE TABLE sessions (
+ token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ expires_at INTEGER NOT NULL
+);
+
+CREATE INDEX sessions_user ON sessions(user_id);
+
+CREATE INDEX sessions_expires ON sessions(expires_at);
+
+CREATE TABLE workouts (
+ id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ title TEXT NOT NULL, minutes INTEGER NOT NULL CHECK (minutes BETWEEN 1 AND 600),
+ completed_on TEXT NOT NULL, created_at INTEGER NOT NULL
+, source_id TEXT);
+
+CREATE INDEX workouts_user ON workouts(user_id, completed_on DESC, created_at DESC);
+
+CREATE TABLE rooms (
+ id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ title TEXT NOT NULL, description TEXT NOT NULL, invite TEXT NOT NULL UNIQUE
+, accent TEXT NOT NULL DEFAULT 'orange' CHECK (accent IN ('orange','green','blue')), admission_paused INTEGER NOT NULL DEFAULT 0 CHECK(admission_paused IN (0,1)));
+
+CREATE INDEX rooms_owner ON rooms(owner_id);
+
+CREATE TABLE room_members (
+ room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ PRIMARY KEY (room_id,user_id)
+);
+
+CREATE INDEX room_members_user ON room_members(user_id);
+
+CREATE TABLE auth_budget (
+ bucket TEXT PRIMARY KEY, attempts INTEGER NOT NULL,
+ expires_at INTEGER NOT NULL
+);
+
+CREATE INDEX auth_budget_expires ON auth_budget(expires_at);
+
+CREATE TABLE habits (
+ id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 70), created_at INTEGER NOT NULL
+);
+
+CREATE INDEX habits_owner ON habits(user_id,created_at);
+
+CREATE TABLE habit_days (
+ habit_id TEXT NOT NULL REFERENCES habits(id) ON DELETE CASCADE, day TEXT NOT NULL,
+ PRIMARY KEY(habit_id,day)
+);
+
+CREATE TABLE coach_profiles (
+ user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ specialty TEXT NOT NULL CHECK(length(specialty)<=100),
+ bio TEXT NOT NULL CHECK(length(bio)<=500)
+);
+
+CREATE TABLE athlete_profiles (
+ user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ goal TEXT NOT NULL CHECK(goal IN ('strength','mobility','conditioning')),
+ level TEXT NOT NULL CHECK(level IN ('beginner','intermediate')),
+ equipment TEXT NOT NULL CHECK(equipment IN ('bodyweight','dumbbells'))
+);
+
+CREATE TABLE training_plans (
+ id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ title TEXT NOT NULL, items TEXT NOT NULL CHECK(json_valid(items)), created_at INTEGER NOT NULL
+);
+
+CREATE INDEX training_plans_owner ON training_plans(owner_id,created_at DESC);
+
+CREATE TABLE plan_assignments (
+ id TEXT PRIMARY KEY, athlete_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ coach_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+ title TEXT NOT NULL, items TEXT NOT NULL CHECK(json_valid(items)), created_at INTEGER NOT NULL
+);
+
+CREATE INDEX assignment_athlete ON plan_assignments(athlete_id,created_at DESC);
+
+CREATE INDEX assignment_coach ON plan_assignments(coach_id,created_at DESC);
+
+CREATE UNIQUE INDEX workouts_source_day ON workouts(user_id, source_id, completed_on) WHERE source_id IS NOT NULL;
+
+CREATE TABLE community_posts (
+ id TEXT PRIMARY KEY, author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ room_id TEXT REFERENCES rooms(id) ON DELETE CASCADE, body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 600),
+ created_at INTEGER NOT NULL, hidden_at INTEGER
+);
+
+CREATE INDEX community_posts_feed ON community_posts(room_id,created_at DESC);
+
+CREATE TABLE post_reactions (
+ post_id TEXT NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(post_id,user_id)
+);
+
+CREATE TABLE post_reports (
+ post_id TEXT NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+ reporter_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ reason TEXT NOT NULL, created_at INTEGER NOT NULL, reviewed_at INTEGER,
+ PRIMARY KEY(post_id,reporter_id)
+);
+
+CREATE TABLE community_events (
+ id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ kind TEXT NOT NULL CHECK(kind IN ('arena','eco')), title TEXT NOT NULL, description TEXT NOT NULL,
+ event_day TEXT NOT NULL, archived_at INTEGER
+);
+
+CREATE INDEX community_events_kind ON community_events(kind,event_day);
+
+CREATE TABLE event_entries (
+ event_id TEXT NOT NULL REFERENCES community_events(id) ON DELETE CASCADE,
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(event_id,user_id)
+);
+
+CREATE TABLE eco_activities (
+ id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ activity TEXT NOT NULL CHECK(activity IN ('walk','cycle','plogging','volunteer')),
+ activity_day TEXT NOT NULL, minutes INTEGER NOT NULL CHECK(minutes BETWEEN 1 AND 600)
+);
+
+CREATE INDEX eco_activities_owner ON eco_activities(user_id,activity_day DESC);
+
+CREATE TABLE admin_sessions (
+ session_hash TEXT PRIMARY KEY REFERENCES sessions(token_hash) ON DELETE CASCADE, expires_at INTEGER NOT NULL
+);
+
+CREATE TABLE admin_totp_steps (
+ user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, last_step INTEGER NOT NULL
+);
+
+CREATE TABLE admin_audit (
+ id TEXT PRIMARY KEY, actor_id TEXT NOT NULL REFERENCES users(id), action TEXT NOT NULL,
+ target_id TEXT NOT NULL, created_at INTEGER NOT NULL
+);
+
+CREATE TABLE account_suspensions (
+ user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ created_at INTEGER NOT NULL
+);
+
+CREATE TABLE mobile_sessions (
+ id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ device TEXT NOT NULL, access_hash TEXT NOT NULL UNIQUE, refresh_hash TEXT NOT NULL UNIQUE,
+ access_expires_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, last_used_at INTEGER NOT NULL,
+ revoked_at INTEGER
+);
+
+CREATE INDEX mobile_sessions_user ON mobile_sessions(user_id);
+
+CREATE INDEX mobile_sessions_expiry ON mobile_sessions(expires_at);
+
+CREATE TABLE mobile_used_refresh (
+ hash TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES mobile_sessions(id) ON DELETE CASCADE
+);
+
+CREATE TABLE sync_records (
+ seq INTEGER PRIMARY KEY AUTOINCREMENT,
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ entity TEXT NOT NULL, record_id TEXT NOT NULL, data TEXT CHECK(data IS NULL OR json_valid(data)),
+ UNIQUE(user_id,entity,record_id)
+);
+
+CREATE INDEX sync_records_pull ON sync_records(user_id,seq);
+
+CREATE TABLE sync_receipts (
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ op_id TEXT NOT NULL, fingerprint TEXT NOT NULL, state TEXT NOT NULL
+ CHECK(state IN ('pending','applied','conflict')), revision INTEGER,
+ PRIMARY KEY(user_id,op_id)
+);
+
+CREATE TRIGGER sync_habits_child_cleanup BEFORE DELETE ON habits BEGIN
+  DELETE FROM habit_days WHERE habit_id=OLD.id;
+END;
+
+CREATE TRIGGER sync_rooms_child_cleanup BEFORE DELETE ON rooms BEGIN
+  DELETE FROM room_members WHERE room_id=OLD.id;
+END;
+
+CREATE TRIGGER revoke_room_assignments BEFORE DELETE ON room_members BEGIN
+ DELETE FROM plan_assignments WHERE room_id=OLD.room_id AND athlete_id=OLD.user_id;
+END;
+
+CREATE TRIGGER sync_workouts_insert AFTER INSERT ON workouts BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.user_id,'workout',NEW.id,json_object('title',NEW.title,'minutes',NEW.minutes,'date',NEW.completed_on,'createdAt',NEW.created_at,'sourceId',NEW.source_id) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_workouts_update AFTER UPDATE ON workouts BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.user_id,'workout',NEW.id,json_object('title',NEW.title,'minutes',NEW.minutes,'date',NEW.completed_on,'createdAt',NEW.created_at,'sourceId',NEW.source_id) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_workouts_delete AFTER DELETE ON workouts BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT OLD.user_id,'workout',OLD.id,NULL WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_training_plans_insert AFTER INSERT ON training_plans BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.owner_id,'plan',NEW.id,json_object('title',NEW.title,'items',json(NEW.items),'createdAt',NEW.created_at) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_training_plans_update AFTER UPDATE ON training_plans BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.owner_id,'plan',NEW.id,json_object('title',NEW.title,'items',json(NEW.items),'createdAt',NEW.created_at) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_training_plans_delete AFTER DELETE ON training_plans BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT OLD.owner_id,'plan',OLD.id,NULL WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_habits_insert AFTER INSERT ON habits BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.user_id,'habit',NEW.id,json_object('title',NEW.title,'createdAt',NEW.created_at) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_habits_update AFTER UPDATE ON habits BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.user_id,'habit',NEW.id,json_object('title',NEW.title,'createdAt',NEW.created_at) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_habits_delete AFTER DELETE ON habits BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT OLD.user_id,'habit',OLD.id,NULL WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_athlete_profiles_insert AFTER INSERT ON athlete_profiles BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.user_id,'athleteProfile',NEW.user_id,json_object('goal',NEW.goal,'level',NEW.level,'equipment',NEW.equipment) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_athlete_profiles_update AFTER UPDATE ON athlete_profiles BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.user_id,'athleteProfile',NEW.user_id,json_object('goal',NEW.goal,'level',NEW.level,'equipment',NEW.equipment) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_athlete_profiles_delete AFTER DELETE ON athlete_profiles BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT OLD.user_id,'athleteProfile',OLD.user_id,NULL WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_coach_profiles_insert AFTER INSERT ON coach_profiles BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.user_id,'coachProfile',NEW.user_id,json_object('specialty',NEW.specialty,'bio',NEW.bio) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_coach_profiles_update AFTER UPDATE ON coach_profiles BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.user_id,'coachProfile',NEW.user_id,json_object('specialty',NEW.specialty,'bio',NEW.bio) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_coach_profiles_delete AFTER DELETE ON coach_profiles BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT OLD.user_id,'coachProfile',OLD.user_id,NULL WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_eco_activities_insert AFTER INSERT ON eco_activities BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.user_id,'ecoActivity',NEW.id,json_object('activity',NEW.activity,'date',NEW.activity_day,'minutes',NEW.minutes) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_eco_activities_update AFTER UPDATE ON eco_activities BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.user_id,'ecoActivity',NEW.id,json_object('activity',NEW.activity,'date',NEW.activity_day,'minutes',NEW.minutes) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_eco_activities_delete AFTER DELETE ON eco_activities BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT OLD.user_id,'ecoActivity',OLD.id,NULL WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_plan_assignments_insert AFTER INSERT ON plan_assignments BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.athlete_id,'assignment',NEW.id,json_object('title',NEW.title,'items',json(NEW.items),'createdAt',NEW.created_at,'roomId',NEW.room_id,'coachId',NEW.coach_id,'athleteId',NEW.athlete_id) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.coach_id,'assignment',NEW.id,json_object('title',NEW.title,'items',json(NEW.items),'createdAt',NEW.created_at,'roomId',NEW.room_id,'coachId',NEW.coach_id,'athleteId',NEW.athlete_id) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_plan_assignments_update AFTER UPDATE ON plan_assignments BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.athlete_id,'assignment',NEW.id,json_object('title',NEW.title,'items',json(NEW.items),'createdAt',NEW.created_at,'roomId',NEW.room_id,'coachId',NEW.coach_id,'athleteId',NEW.athlete_id) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.coach_id,'assignment',NEW.id,json_object('title',NEW.title,'items',json(NEW.items),'createdAt',NEW.created_at,'roomId',NEW.room_id,'coachId',NEW.coach_id,'athleteId',NEW.athlete_id) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_plan_assignments_delete AFTER DELETE ON plan_assignments BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT OLD.athlete_id,'assignment',OLD.id,NULL WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT OLD.coach_id,'assignment',OLD.id,NULL WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_habit_days_insert AFTER INSERT ON habit_days BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT h.user_id,'habitDay',NEW.habit_id||':'||NEW.day,json_object('habitId',NEW.habit_id,'date',NEW.day) FROM habits h WHERE h.id=NEW.habit_id ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_habit_days_delete AFTER DELETE ON habit_days BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT h.user_id,'habitDay',OLD.habit_id||':'||OLD.day,NULL FROM habits h WHERE h.id=OLD.habit_id ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_rooms_insert AFTER INSERT ON rooms BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.owner_id,'room',NEW.id,json_object('title',NEW.title,'description',NEW.description,'accent',NEW.accent,'ownerId',NEW.owner_id) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_rooms_update AFTER UPDATE ON rooms BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.owner_id,'room',NEW.id,json_object('title',NEW.title,'description',NEW.description,'accent',NEW.accent,'ownerId',NEW.owner_id) WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT m.user_id,'room',NEW.id,json_object('title',NEW.title,'description',NEW.description,'accent',NEW.accent,'ownerId',NEW.owner_id) FROM room_members m WHERE m.room_id=NEW.id ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_rooms_delete AFTER DELETE ON rooms BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT OLD.owner_id,'room',OLD.id,NULL WHERE true ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_room_members_insert AFTER INSERT ON room_members BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT NEW.user_id,'room',NEW.room_id,json_object('title',r.title,'description',r.description,'accent',r.accent,'ownerId',r.owner_id) FROM rooms r WHERE r.id=NEW.room_id AND r.owner_id<>NEW.user_id ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_room_members_delete AFTER DELETE ON room_members BEGIN
+INSERT INTO sync_records (user_id,entity,record_id,data) SELECT OLD.user_id,'room',OLD.room_id,NULL FROM rooms r WHERE r.id=OLD.room_id AND r.owner_id<>OLD.user_id ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TABLE account_settings (
+ user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ email_verified_at INTEGER,
+ searchable INTEGER NOT NULL DEFAULT 0 CHECK(searchable IN (0,1))
+);
+
+CREATE TABLE account_links (
+ hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ kind TEXT NOT NULL CHECK(kind IN ('verify','reset')), expires_at INTEGER NOT NULL,
+ used_nonce TEXT
+);
+
+CREATE INDEX account_links_owner ON account_links(user_id,kind);
+
+CREATE INDEX account_links_expiry ON account_links(expires_at);
+
+CREATE TRIGGER remove_account_sync_sources BEFORE DELETE ON users BEGIN
+ DELETE FROM room_members WHERE user_id=OLD.id;
+ DELETE FROM rooms WHERE owner_id=OLD.id;
+ DELETE FROM plan_assignments WHERE athlete_id=OLD.id OR coach_id=OLD.id;
+ DELETE FROM workouts WHERE user_id=OLD.id;
+ DELETE FROM training_plans WHERE owner_id=OLD.id;
+ DELETE FROM habits WHERE user_id=OLD.id;
+ DELETE FROM athlete_profiles WHERE user_id=OLD.id;
+ DELETE FROM coach_profiles WHERE user_id=OLD.id;
+ DELETE FROM eco_activities WHERE user_id=OLD.id;
+END;
+
+CREATE TABLE workout_sets (
+ id TEXT PRIMARY KEY, workout_id TEXT NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+ exercise_id TEXT NOT NULL, reps INTEGER NOT NULL CHECK(reps BETWEEN 1 AND 200),
+ weight_grams INTEGER NOT NULL CHECK(weight_grams BETWEEN 0 AND 1000000),
+ created_at INTEGER NOT NULL
+);
+
+CREATE INDEX workout_sets_workout ON workout_sets(workout_id,created_at,id);
+
+CREATE TABLE nutrition_entries (
+ id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ day TEXT NOT NULL, title TEXT NOT NULL, kcal INTEGER NOT NULL CHECK(kcal BETWEEN 0 AND 20000),
+ protein_g INTEGER NOT NULL CHECK(protein_g BETWEEN 0 AND 2000),
+ carbs_g INTEGER NOT NULL CHECK(carbs_g BETWEEN 0 AND 2000),
+ fat_g INTEGER NOT NULL CHECK(fat_g BETWEEN 0 AND 2000), created_at INTEGER NOT NULL
+);
+
+CREATE INDEX nutrition_owner_day ON nutrition_entries(user_id,day,created_at);
+
+CREATE TABLE support_requests (
+ id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ subject TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, closed_at INTEGER
+);
+
+CREATE INDEX support_requests_owner ON support_requests(user_id,created_at DESC);
+
+CREATE INDEX support_requests_open ON support_requests(closed_at,created_at);
+
+CREATE UNIQUE INDEX workout_set_identity ON workout_sets(id,workout_id);
+
+CREATE TRIGGER sync_workout_sets_insert AFTER INSERT ON workout_sets BEGIN
+ INSERT INTO sync_records(user_id,entity,record_id,data)
+ SELECT w.user_id,'workoutSet',NEW.workout_id||':'||NEW.id,
+ json_object('workoutId',NEW.workout_id,'exerciseId',NEW.exercise_id,'reps',NEW.reps,'weightGrams',NEW.weight_grams,'createdAt',NEW.created_at)
+ FROM workouts w WHERE w.id=NEW.workout_id ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_workout_sets_update AFTER UPDATE ON workout_sets BEGIN
+ INSERT INTO sync_records(user_id,entity,record_id,data)
+ SELECT w.user_id,'workoutSet',NEW.workout_id||':'||NEW.id,
+ json_object('workoutId',NEW.workout_id,'exerciseId',NEW.exercise_id,'reps',NEW.reps,'weightGrams',NEW.weight_grams,'createdAt',NEW.created_at)
+ FROM workouts w WHERE w.id=NEW.workout_id ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_workout_sets_delete AFTER DELETE ON workout_sets BEGIN
+ INSERT INTO sync_records(user_id,entity,record_id,data) SELECT w.user_id,'workoutSet',OLD.workout_id||':'||OLD.id,NULL
+ FROM workouts w WHERE w.id=OLD.workout_id ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_workout_sets_cleanup BEFORE DELETE ON workouts BEGIN
+ DELETE FROM workout_sets WHERE workout_id=OLD.id;
+END;
+
+CREATE TRIGGER sync_nutrition_insert AFTER INSERT ON nutrition_entries BEGIN
+ INSERT INTO sync_records(user_id,entity,record_id,data) VALUES(NEW.user_id,'nutritionEntry',NEW.id,
+ json_object('date',NEW.day,'title',NEW.title,'kcal',NEW.kcal,'proteinGrams',NEW.protein_g,'carbGrams',NEW.carbs_g,'fatGrams',NEW.fat_g,'createdAt',NEW.created_at))
+ ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_nutrition_update AFTER UPDATE ON nutrition_entries BEGIN
+ INSERT INTO sync_records(user_id,entity,record_id,data) VALUES(NEW.user_id,'nutritionEntry',NEW.id,
+ json_object('date',NEW.day,'title',NEW.title,'kcal',NEW.kcal,'proteinGrams',NEW.protein_g,'carbGrams',NEW.carbs_g,'fatGrams',NEW.fat_g,'createdAt',NEW.created_at))
+ ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_nutrition_delete AFTER DELETE ON nutrition_entries BEGIN
+ INSERT INTO sync_records(user_id,entity,record_id,data) SELECT OLD.user_id,'nutritionEntry',OLD.id,NULL WHERE EXISTS (SELECT 1 FROM users WHERE id=OLD.user_id)
+ ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TABLE room_sessions (
+ id TEXT PRIMARY KEY,
+ room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+ title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 120),
+ starts_at INTEGER NOT NULL,
+ duration_minutes INTEGER NOT NULL CHECK(duration_minutes BETWEEN 10 AND 240),
+ cancelled_at INTEGER
+);
+
+CREATE INDEX room_sessions_schedule ON room_sessions(room_id,starts_at,id);
+
+CREATE TABLE room_attendance (
+ session_id TEXT NOT NULL REFERENCES room_sessions(id) ON DELETE CASCADE,
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ status TEXT NOT NULL CHECK(status IN ('present','absent','excused')),
+ recorded_at INTEGER NOT NULL,
+ PRIMARY KEY(session_id,user_id)
+);
+
+CREATE TABLE room_coach_consents (
+ room_id TEXT NOT NULL,
+ user_id TEXT NOT NULL,
+ granted_at INTEGER NOT NULL,
+ PRIMARY KEY(room_id,user_id),
+ FOREIGN KEY(room_id,user_id) REFERENCES room_members(room_id,user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE community_comments (
+ id TEXT PRIMARY KEY,
+ post_id TEXT NOT NULL REFERENCES community_posts(id) ON DELETE CASCADE,
+ author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 500),
+ created_at INTEGER NOT NULL
+, hidden_at INTEGER);
+
+CREATE INDEX comments_thread ON community_comments(post_id,created_at DESC,id);
+
+CREATE TABLE event_results (
+ event_id TEXT NOT NULL,
+ user_id TEXT NOT NULL,
+ value INTEGER NOT NULL CHECK(value BETWEEN 1 AND 100000000),
+ unit TEXT NOT NULL CHECK(unit IN ('seconds','grams')),
+ state TEXT NOT NULL DEFAULT 'submitted' CHECK(state IN ('submitted','verified','rejected')),
+ submitted_at INTEGER NOT NULL,
+ reviewed_at INTEGER,
+ PRIMARY KEY(event_id,user_id),
+ FOREIGN KEY(event_id,user_id) REFERENCES event_entries(event_id,user_id) ON DELETE CASCADE
+);
+
+CREATE INDEX event_results_ranking ON event_results(event_id,state,value);
+
+CREATE TABLE comment_reports (
+ comment_id TEXT NOT NULL REFERENCES community_comments(id) ON DELETE CASCADE,
+ reporter_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ reason TEXT NOT NULL CHECK(length(reason) BETWEEN 1 AND 240),
+ created_at INTEGER NOT NULL,
+ reviewed_at INTEGER,
+ PRIMARY KEY(comment_id,reporter_id)
+);
+
+CREATE INDEX comment_reports_pending ON comment_reports(created_at) WHERE reviewed_at IS NULL;
+
+CREATE TRIGGER sync_event_result_insert AFTER INSERT ON event_results BEGIN
+ INSERT INTO sync_records(user_id,entity,record_id,data)
+ SELECT NEW.user_id,'eventResult',NEW.event_id,
+ json_object('value',NEW.value,'unit',NEW.unit,'state',NEW.state)
+ FROM community_events e WHERE e.id=NEW.event_id AND e.archived_at IS NULL
+ ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_event_result_update AFTER UPDATE ON event_results BEGIN
+ INSERT INTO sync_records(user_id,entity,record_id,data)
+ SELECT NEW.user_id,'eventResult',NEW.event_id,
+ json_object('value',NEW.value,'unit',NEW.unit,'state',NEW.state)
+ FROM community_events e WHERE e.id=NEW.event_id AND e.archived_at IS NULL
+ ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_event_result_delete AFTER DELETE ON event_results BEGIN
+ INSERT INTO sync_records(user_id,entity,record_id,data)
+ SELECT OLD.user_id,'eventResult',OLD.event_id,NULL FROM users WHERE id=OLD.user_id
+ ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
+
+CREATE TRIGGER sync_event_result_archive AFTER UPDATE OF archived_at ON community_events
+WHEN OLD.archived_at IS NULL AND NEW.archived_at IS NOT NULL BEGIN
+ INSERT INTO sync_records(user_id,entity,record_id,data)
+ SELECT r.user_id,'eventResult',r.event_id,NULL FROM event_results r WHERE r.event_id=NEW.id
+ ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
+END;
