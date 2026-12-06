@@ -15,3 +15,10 @@
 - **Verification Center.** Перевірте стан Branding та Data Access. Після готовності публічних матеріалів і відео подайте застосунок за сценарієм Google. Для постійної доставки після переходу в In production потрібна повторна згода власника скриньки і перевірка нового refresh token на окремому стенді. Робочий staging токен замінюється лише після перевірки наступного.
 
 [Перевірка бренду](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification) · [Підготовка OAuth](https://developers.google.com/identity/protocols/oauth2/production-readiness/policy-compliance)
+
+## Фактичний стан Google Cloud · 6 грудня 2026
+
+- У Google Auth Platform проєкту IRON FORCE назву, email підтримки та контакт розробника заповнено. Поля Application home page, Application privacy policy link та Application terms of service link порожні, список Authorized domains порожній.
+- Audience показує External і Testing. Google вимкнув Publish app до завершення Branding. Корпоративна скринька присутня серед тестових користувачів.
+- Data Access містить gmail.send у Sensitive scopes. Restricted scopes відсутні. Verification Center показує, що в поточному режимі Testing перевірка не потрібна.
+- Для наступного етапу потрібні погоджені публічні сторінки IRON FORCE на домені під контролем власника. Налаштування чинного OAuth і адресу production під час огляду не змінювали.
