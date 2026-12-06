@@ -739,7 +739,7 @@ async function requestAccountLink(db, email, kind, mail, locale) {
       .bind(await digest(code), kind, now + lifetime, found.id, found.password_hash, kind)
   ]);
   if (!issued.meta.changes) return;
-  const link = origin + "/#account-" + kind + "=" + code;
+  const link = origin + "/?lang=" + encodeURIComponent(locale) + "#account-" + kind + "=" + code;
   const payload = {
     from: mail.sender,
     to: [found.email],

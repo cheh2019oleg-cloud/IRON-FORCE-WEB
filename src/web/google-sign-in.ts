@@ -11,7 +11,9 @@ interface GoogleGsi {
   renderButton(target: HTMLElement, options: { theme: "outline" | "filled_black"; size: "large"; locale: string }): void;
 }
 type ReactRuntime = { createElement: typeof createElement; useEffect: typeof useEffect; useRef: typeof useRef; useState: typeof useState };
-type Props = { react: ReactRuntime; mode: "login"; done: (account: Account) => void } | { react: ReactRuntime; mode: "link" };
+type Props = { react: ReactRuntime; locale: string } & (
+  { mode: "login"; done: (account: Account) => void } | { mode: "link" }
+);
 
 const copy = {
   uk: ["Продовжити з Google", "Прив’язати Google", "Поточний пароль", "Google прив’язано до акаунта.", "Не вдалося завершити дію через Google. Спробуйте ще раз.", "Завантаження…"],
@@ -72,7 +74,7 @@ export function GoogleSignIn(props: Props) {
   const [status, setStatus] = useState<"idle" | "loading" | "button" | "error" | "linked">("idle");
   const mount = useRef<HTMLDivElement>(null);
   const flow = useRef<{ request: AbortController; id: symbol } | null>(null);
-  const locale = document.documentElement.lang;
+  const { locale } = props;
   const strings = Object.hasOwn(copy, locale) ? copy[locale as keyof typeof copy] : copy.uk;
 
   useEffect(() => {

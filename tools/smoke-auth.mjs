@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { checkAccountLocales } from "./web-account-locales.mjs";
 import { checkWebModules } from "./web-module-scenarios.mjs";
 import { Miniflare } from "miniflare";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
@@ -91,14 +92,20 @@ async function api(path, expected, { data, cookie, bearer, native = false, metho
   return { value, cookie: result.headers.get("Set-Cookie")?.split(";")[0] };
 }
 
-async function mailToken(email, kind, previous = null) {
+async function mailLink(email, kind, previous = null) {
   for (let attempt = 0; attempt < 40; attempt++) {
     const message = mail.findLast((m) => m.to[0] === email && m.text.includes("#account-" + kind + "="));
-    const token = message?.text.match(/=([a-f0-9]{64})(?=\s|$)/)?.[1];
-    if (token && token !== previous) return token;
+    const link = message?.text.match(/https:\/\/[^\s]+#account-(?:verify|reset)=[a-f0-9]{64}/)?.[0];
+    if (link) {
+      const url = new URL(link);
+      if (url.hash.split("=")[1] !== previous) return url;
+    }
     await delay(25);
   }
   assert.fail("Local transport did not receive " + kind);
+}
+async function mailToken(email, kind, previous) {
+  return (await mailLink(email, kind, previous)).hash.split("=")[1];
 }
 
 try {
@@ -254,7 +261,9 @@ print(json.dumps(statements))
         createHash("sha256").update(adminFixture.cookie.split("=")[1]).digest("hex"), adminFixture.id, Date.now() + 60_000,
       ),
     ]);
-    await checkWebModules(api, mailToken, { user, web, otherWeb, appOrigin: await runtime.ready, adminCookie: adminFixture.cookie });
+    const appOrigin = await runtime.ready;
+    await checkWebModules(api, mailToken, { user, web, otherWeb, appOrigin, adminCookie: adminFixture.cookie });
+    await checkAccountLocales(appOrigin, mailLink);
   }
 
   const rotated = await api("auth/mobile/refresh", 200, { native: true, data: { refreshToken: mobile.value.refreshToken } });

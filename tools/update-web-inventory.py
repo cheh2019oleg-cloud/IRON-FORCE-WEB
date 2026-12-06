@@ -16,7 +16,7 @@ assets = {
 service_worker = public / "service-worker.js"
 source = service_worker.read_text()
 paths = json.loads(re.search(r"new Set\((\[.*?\])\)", source)[1])
-for path in ("/assets/hero.js", "/assets/footer.js", "/assets/google-sign-in.js", "/assets/information-page.js", "/assets/coach-report.js"):
+for path in ("/assets/hero.js", "/assets/footer.js", "/assets/google-sign-in.js", "/assets/information-page.js", "/assets/coach-report.js", "/assets/locale.js"):
     if path not in paths:
         paths.append(path)
 cache_key = hashlib.sha256(json.dumps(assets, sort_keys=True).encode()).hexdigest()[:16]

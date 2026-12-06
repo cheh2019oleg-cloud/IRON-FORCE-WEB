@@ -56,7 +56,7 @@ export function GoogleSignIn(props) {
     const [status, setStatus] = useState("idle");
     const mount = useRef(null);
     const flow = useRef(null);
-    const locale = document.documentElement.lang;
+    const { locale } = props;
     const strings = Object.hasOwn(copy, locale) ? copy[locale] : copy.uk;
     useEffect(() => {
         const request = new AbortController();

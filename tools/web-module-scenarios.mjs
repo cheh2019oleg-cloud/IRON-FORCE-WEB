@@ -32,8 +32,9 @@ async function checkCoachBrowser(origin, cookie, revokeConsent) {
         const report = panel.getByRole("button", { name: label });
         const card = panel.locator("article.functional-card").filter({ has: page.getByRole("button", { name: label }) });
         await report.click();
-        await card.getByRole("status").waitFor();
-        assert.match(await card.getByRole("status").innerText(), /20/);
+        const reportMetrics = card.getByRole("status").locator("p").nth(1);
+        await reportMetrics.waitFor();
+        assert.match(await reportMetrics.innerText(), /\b20\b/);
         assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
 
         if (index === labels.length - 1) {
