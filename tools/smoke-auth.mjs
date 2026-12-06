@@ -8,6 +8,7 @@ import { Miniflare } from "miniflare";
 const root = new URL("../", import.meta.url);
 const base = "https://iron-force-recovery.invalid";
 const mail = [];
+const responseSamples = [];
 const runtime = new Miniflare({
   compatibilityDate: "2026-07-30",
   modules: true,
@@ -22,7 +23,7 @@ const runtime = new Miniflare({
   },
 });
 
-async function api(path, expected, { data, cookie, bearer, native = false } = {}) {
+async function api(path, expected, { data, cookie, bearer, native = false, method } = {}) {
   const headers = {};
   if (data) {
     headers["Content-Type"] = "application/json";
@@ -31,7 +32,7 @@ async function api(path, expected, { data, cookie, bearer, native = false } = {}
   if (cookie) headers.Cookie = cookie;
   if (bearer) headers.Authorization = "Bearer " + bearer;
   const result = await runtime.dispatchFetch(base + "/api/v1/" + path, {
-    method: data ? "POST" : "GET",
+    method: method ?? (data ? "POST" : "GET"),
     headers,
     body: data ? JSON.stringify(data) : undefined,
   });
@@ -101,6 +102,23 @@ print(json.dumps(statements))
   assert.ok(webWorkouts.value.workouts.some((entry) => entry.id === operation.id));
   const otherWeb = await api("login", 200, { data: other });
   assert.deepEqual((await api("workouts", 200, { cookie: otherWeb.cookie })).value.workouts, []);
+
+  if (process.argv.includes("--contract")) {
+    const bearer = mobile.value.accessToken;
+    await api("account/profile", 200, { bearer, method: "PUT", data: { name: user.name, searchable: true } });
+    await api("account/support", 201, { bearer, data: { subject: "Recovery question", body: "Sample question" } });
+    await api("workouts/" + workout.value.workout.id + "/sets", 201, { bearer, data: { exerciseId: "squat", reps: 10, weightGrams: 0 } });
+    await api("nutrition", 201, { bearer, data: { date: "2026-12-06", title: "Sample meal", kcal: 320, proteinGrams: 15, carbGrams: 40, fatGrams: 10 } });
+    for (const path of ["/account/export", "/account/support", "/workouts/{workout}/sets", "/nutrition", "/training/records", "/community/people"]) {
+      const route = path.replace("{workout}", workout.value.workout.id);
+      const query = path === "/community/people" ? "?q=Recovery" : path === "/nutrition" ? "?day=2026-12-06" : "";
+      const result = await api(route.slice(1) + query, 200, { bearer: mobile.value.accessToken });
+      responseSamples.push({ path, value: result.value });
+    }
+    execFileSync("python3", [fileURLToPath(new URL("tools/check-android-contract.py", root)), "--samples"], {
+      input: JSON.stringify(responseSamples), stdio: ["pipe", "inherit", "inherit"],
+    });
+  }
 
   const rotated = await api("auth/mobile/refresh", 200, { native: true, data: { refreshToken: mobile.value.refreshToken } });
   await api("workouts", 401, { bearer: mobile.value.accessToken });

@@ -6859,7 +6859,7 @@
         }
       },
       "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+        "summary": "Власні звернення",
         "security": [
           {
             "cookieSession": []
@@ -6875,7 +6875,51 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
+                  "properties": {
+                    "requests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "subject": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "closed_at": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "subject",
+                          "body",
+                          "created_at",
+                          "closed_at"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "requests"
+                  ]
                 }
               }
             }
@@ -6910,8 +6954,7 @@
               }
             }
           }
-        },
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
+        }
       }
     },
     "/account/delete": {
@@ -7244,7 +7287,7 @@
         ]
       },
       "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+        "summary": "Підходи тренування",
         "security": [
           {
             "cookieSession": []
@@ -7260,7 +7303,42 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
+                  "properties": {
+                    "sets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "exercise_id": {
+                            "type": "string"
+                          },
+                          "reps": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200
+                          },
+                          "weight_grams": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1000000
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "exercise_id",
+                          "reps",
+                          "weight_grams"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "sets"
+                  ]
                 }
               }
             }
@@ -7306,8 +7384,7 @@
               "format": "uuid"
             }
           }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
+        ]
       }
     },
     "/nutrition": {
@@ -7431,7 +7508,7 @@
         }
       },
       "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+        "summary": "Записи й підсумки харчування за день",
         "security": [
           {
             "cookieSession": []
@@ -7447,7 +7524,83 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
+                  "properties": {
+                    "day": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "kcal": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "protein_g": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "carbs_g": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "fat_g": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "kcal",
+                          "protein_g",
+                          "carbs_g",
+                          "fat_g"
+                        ]
+                      }
+                    },
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "kcal": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "protein_g": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "carbs_g": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "fat_g": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "kcal",
+                        "protein_g",
+                        "carbs_g",
+                        "fat_g"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "day",
+                    "entries",
+                    "totals"
+                  ]
                 }
               }
             }
@@ -7481,9 +7634,18 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Некоректна дата",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled",
         "parameters": [
           {
             "name": "day",
@@ -7496,738 +7658,9 @@
         ]
       }
     },
-    "/account/export": {
-      "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      }
-    },
-    "/workouts/{workout}/sets/{set}": {
-      "delete": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "workout",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "set",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      }
-    },
-    "/nutrition/{id}": {
-      "delete": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      }
-    },
-    "/training/records": {
-      "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      }
-    },
-    "/rooms/{room}/invite": {
-      "put": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "room",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      }
-    },
-    "/rooms/{room}/roster": {
-      "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "room",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      }
-    },
-    "/rooms/{room}/progress": {
-      "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "room",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      }
-    },
-    "/rooms/{room}/consent": {
-      "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "room",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      },
-      "put": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "room",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      },
-      "delete": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "room",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      }
-    },
     "/rooms/{room}/schedule": {
-      "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "room",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      },
       "post": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+        "summary": "Операція з даними платформи",
         "security": [
           {
             "cookieSession": []
@@ -8338,88 +7771,9 @@
             }
           }
         ]
-      }
-    },
-    "/rooms/{room}/schedule/{session}": {
-      "delete": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "room",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "session",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      }
-    },
-    "/rooms/{room}/schedule/{session}/attendance": {
+      },
       "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+        "summary": "Розклад кімнати",
         "security": [
           {
             "cookieSession": []
@@ -8435,7 +7789,69 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
+                  "properties": {
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "starts_at": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "duration_minutes": {
+                            "type": "integer",
+                            "minimum": 10,
+                            "maximum": 240
+                          },
+                          "cancelled_at": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "status": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "present",
+                                  "absent",
+                                  "excused"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "starts_at",
+                          "duration_minutes",
+                          "cancelled_at",
+                          "status"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "sessions"
+                  ]
                 }
               }
             }
@@ -8480,23 +7896,13 @@
               "type": "string",
               "format": "uuid"
             }
-          },
-          {
-            "name": "session",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
           }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
+        ]
       }
     },
     "/rooms/{room}/schedule/{session}/attendance/{member}": {
       "put": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+        "summary": "Операція з даними платформи",
         "security": [
           {
             "cookieSession": []
@@ -8619,144 +8025,9 @@
         ]
       }
     },
-    "/community/people": {
-      "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled",
-        "parameters": [
-          {
-            "name": "q",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 2,
-              "maxLength": 80
-            }
-          }
-        ]
-      }
-    },
     "/community/posts/{post}/comments": {
-      "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "post",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      },
       "post": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+        "summary": "Операція з даними платформи",
         "security": [
           {
             "cookieSession": []
@@ -8855,11 +8126,9 @@
             }
           }
         ]
-      }
-    },
-    "/community/posts/{post}/comments/{comment}": {
-      "delete": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+      },
+      "get": {
+        "summary": "Коментарі публікації",
         "security": [
           {
             "cookieSession": []
@@ -8875,7 +8144,45 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
+                  "properties": {
+                    "comments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "author": {
+                            "type": "string"
+                          },
+                          "owned": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "body",
+                          "created_at",
+                          "author",
+                          "owned"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "comments"
+                  ]
                 }
               }
             }
@@ -8920,23 +8227,13 @@
               "type": "string",
               "format": "uuid"
             }
-          },
-          {
-            "name": "comment",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
           }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
+        ]
       }
     },
     "/community/posts/{post}/comments/{comment}/report": {
       "post": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+        "summary": "Операція з даними платформи",
         "security": [
           {
             "cookieSession": []
@@ -9047,74 +8344,8 @@
       }
     },
     "/community/events/{id}/result": {
-      "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      },
       "put": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+        "summary": "Операція з даними платформи",
         "security": [
           {
             "cookieSession": []
@@ -9224,11 +8455,9 @@
             }
           }
         ]
-      }
-    },
-    "/community/events/{id}/leaderboard": {
+      },
       "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+        "summary": "Власний результат події",
         "security": [
           {
             "cookieSession": []
@@ -9244,7 +8473,48 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
+                  "properties": {
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "seconds",
+                        "grams"
+                      ]
+                    },
+                    "result": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 100000000
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "submitted",
+                                "verified",
+                                "rejected"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "value",
+                            "state"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "unit",
+                    "result"
+                  ]
                 }
               }
             }
@@ -9290,81 +8560,12 @@
               "format": "uuid"
             }
           }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      }
-    },
-    "/community/events/{id}/reviews": {
-      "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          },
-          {
-            "androidBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
+        ]
       }
     },
     "/community/events/{id}/reviews/{member}": {
       "put": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+        "summary": "Операція з даними платформи",
         "security": [
           {
             "cookieSession": []
@@ -9493,63 +8694,9 @@
         ]
       }
     },
-    "/admin/operations": {
-      "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
-        "security": [
-          {
-            "cookieSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Відповідь сервера",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
-      }
-    },
     "/admin/rooms/{room}/admission": {
       "put": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+        "summary": "Операція з даними платформи",
         "security": [
           {
             "cookieSession": []
@@ -9648,7 +8795,7 @@
     },
     "/admin/comments/{comment}": {
       "put": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+        "summary": "Операція з даними платформи",
         "security": [
           {
             "cookieSession": []
@@ -9749,12 +8896,78 @@
         ]
       }
     },
-    "/admin/support": {
+    "/account/export": {
       "get": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+        "summary": "Експортувати власні дані",
         "security": [
           {
             "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountExport"
+                }
+              }
+            },
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string",
+                  "const": "attachment; filename=\"iron-force-personal-data.json\""
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workouts/{workout}/sets/{set}": {
+      "delete": {
+        "summary": "Видалити підхід",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
           }
         ],
         "responses": {
@@ -9764,7 +8977,14 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
                 }
               }
             }
@@ -9800,12 +9020,1303 @@
             }
           }
         },
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
+        "parameters": [
+          {
+            "name": "workout",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "set",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
       }
     },
-    "/admin/support/{ticket}": {
+    "/nutrition/{id}": {
       "delete": {
-        "summary": "Маршрут реалізовано у чинному Worker",
+        "summary": "Видалити запис харчування",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/training/records": {
+      "get": {
+        "summary": "Особисті рекорди вправ",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "records": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "exercise_id": {
+                            "type": "string"
+                          },
+                          "max_weight_grams": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "max_reps": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "recorded_sets": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "exercise_id",
+                          "max_weight_grams",
+                          "max_reps",
+                          "recorded_sets"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "records"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/rooms/{room}/invite": {
+      "put": {
+        "summary": "Оновити код запрошення",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "invite": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{32}$"
+                    }
+                  },
+                  "required": [
+                    "invite"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/rooms/{room}/roster": {
+      "get": {
+        "summary": "Учасники кімнати та стан згоди",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "members": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "athlete",
+                              "coach"
+                            ]
+                          },
+                          "granted_at": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "role",
+                          "granted_at"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "members"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/rooms/{room}/progress": {
+      "get": {
+        "summary": "Прогрес учасників із наданою згодою",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "athletes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "sessions": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "total_minutes": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "sessions",
+                          "total_minutes"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "athletes"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/rooms/{room}/consent": {
+      "get": {
+        "summary": "Перевірити згоду",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "granted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "granted"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "put": {
+        "summary": "Надати згоду",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Відкликати згоду",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/rooms/{room}/schedule/{session}": {
+      "delete": {
+        "summary": "Скасувати майбутню сесію",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/rooms/{room}/schedule/{session}/attendance": {
+      "get": {
+        "summary": "Відвідування сесії",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "members": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "present",
+                                  "absent",
+                                  "excused"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "status"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "members"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "room",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "session",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/community/people": {
+      "get": {
+        "summary": "Пошук видимих профілів",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "people": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "athlete",
+                              "coach"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "role"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "people"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некоректний пошуковий запит",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 80
+            }
+          }
+        ]
+      }
+    },
+    "/community/posts/{post}/comments/{comment}": {
+      "delete": {
+        "summary": "Видалити власний коментар",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "post",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "comment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/community/events/{id}/leaderboard": {
+      "get": {
+        "summary": "Таблиця підтверджених результатів",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "seconds",
+                        "grams"
+                      ]
+                    },
+                    "rankings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "rank": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "value",
+                          "rank"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "unit",
+                    "rankings"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/community/events/{id}/reviews": {
+      "get": {
+        "summary": "Результати для перевірки організатором",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "seconds",
+                        "grams"
+                      ]
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "user_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100000000
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "submitted",
+                              "verified",
+                              "rejected"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "user_id",
+                          "name",
+                          "value",
+                          "state"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "unit",
+                    "results"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/admin/operations": {
+      "get": {
+        "summary": "Операційний стан",
         "security": [
           {
             "cookieSession": []
@@ -9818,7 +10329,228 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "description": "Форма відповіді уточнюється за реалізацією Worker."
+                  "properties": {
+                    "database": {
+                      "const": "ok"
+                    },
+                    "cloudCalls": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "commentReports": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reason",
+                          "body",
+                          "created_at"
+                        ]
+                      }
+                    },
+                    "rooms": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "admission_paused": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "owner": {
+                            "type": "string"
+                          },
+                          "members": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "admission_paused",
+                          "owner",
+                          "members"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "database",
+                    "cloudCalls",
+                    "commentReports",
+                    "rooms"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/support": {
+      "get": {
+        "summary": "Відкриті звернення",
+        "security": [
+          {
+            "cookieSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "subject": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "created_at": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "subject",
+                          "body",
+                          "created_at"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "requests"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/support/{ticket}": {
+      "delete": {
+        "summary": "Закрити звернення",
+        "security": [
+          {
+            "cookieSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Відповідь сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
                 }
               }
             }
@@ -9864,8 +10596,7 @@
               "format": "uuid"
             }
           }
-        ],
-        "x-iron-force-schema-status": "route-verified-payload-not-modeled"
+        ]
       }
     }
   },
@@ -11952,6 +12683,866 @@
           "cursor",
           "hasMore",
           "changes"
+        ]
+      },
+      "AccountExport": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          },
+          "exportedAt": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "profile": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "email_verified_at": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "searchable": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "email_verified_at",
+                    "searchable"
+                  ]
+                }
+              },
+              "workouts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "minutes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "completed_on": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "created_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "source_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "minutes",
+                    "completed_on",
+                    "created_at",
+                    "source_id"
+                  ]
+                }
+              },
+              "workoutSets": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "exercise_id": {
+                      "type": "string"
+                    },
+                    "reps": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 200
+                    },
+                    "weight_grams": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    "workout_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "created_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "exercise_id",
+                    "reps",
+                    "weight_grams",
+                    "workout_id",
+                    "created_at"
+                  ]
+                }
+              },
+              "nutrition": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "kcal": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "protein_g": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "carbs_g": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "fat_g": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "day": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "created_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "kcal",
+                    "protein_g",
+                    "carbs_g",
+                    "fat_g",
+                    "day",
+                    "created_at"
+                  ]
+                }
+              },
+              "plans": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "items",
+                    "created_at"
+                  ]
+                }
+              },
+              "assignments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "room_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "coach_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "athlete_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "room_id",
+                    "coach_id",
+                    "athlete_id",
+                    "title",
+                    "items",
+                    "created_at"
+                  ]
+                }
+              },
+              "athleteProfile": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "goal": {
+                      "type": "string"
+                    },
+                    "level": {
+                      "type": "string"
+                    },
+                    "equipment": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "goal",
+                    "level",
+                    "equipment"
+                  ]
+                }
+              },
+              "coachProfile": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "specialty": {
+                      "type": "string"
+                    },
+                    "bio": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "specialty",
+                    "bio"
+                  ]
+                }
+              },
+              "habits": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "created_at"
+                  ]
+                }
+              },
+              "habitDays": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "habit_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "day": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "required": [
+                    "habit_id",
+                    "day"
+                  ]
+                }
+              },
+              "ecoActivities": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "activity": {
+                      "type": "string"
+                    },
+                    "activity_day": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "minutes": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "activity",
+                    "activity_day",
+                    "minutes"
+                  ]
+                }
+              },
+              "roomCoachConsents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "room_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "granted_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "room_id",
+                    "granted_at"
+                  ]
+                }
+              },
+              "roomAttendance": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "session_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "room_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "present",
+                        "absent",
+                        "excused"
+                      ]
+                    },
+                    "recorded_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "session_id",
+                    "room_id",
+                    "status",
+                    "recorded_at"
+                  ]
+                }
+              },
+              "organizedRoomSessions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "starts_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "duration_minutes": {
+                      "type": "integer",
+                      "minimum": 10,
+                      "maximum": 240
+                    },
+                    "cancelled_at": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "room_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "starts_at",
+                    "duration_minutes",
+                    "cancelled_at",
+                    "room_id"
+                  ]
+                }
+              },
+              "roomMemberships": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "room_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "room_id"
+                  ]
+                }
+              },
+              "ownedRooms": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "accent": {
+                      "type": "string",
+                      "enum": [
+                        "orange",
+                        "green",
+                        "blue"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "description",
+                    "accent"
+                  ]
+                }
+              },
+              "posts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "room_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "room_id",
+                    "body",
+                    "created_at"
+                  ]
+                }
+              },
+              "comments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "post_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "post_id",
+                    "body",
+                    "created_at"
+                  ]
+                }
+              },
+              "eventResults": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "event_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "value": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000000
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "submitted",
+                        "verified",
+                        "rejected"
+                      ]
+                    },
+                    "unit": {
+                      "type": "string",
+                      "enum": [
+                        "seconds",
+                        "grams"
+                      ]
+                    },
+                    "submitted_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "reviewed_at": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "event_id",
+                    "value",
+                    "state",
+                    "unit",
+                    "submitted_at",
+                    "reviewed_at"
+                  ]
+                }
+              },
+              "reactions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "post_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "post_id"
+                  ]
+                }
+              },
+              "reports": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "post_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "reviewed_at": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "post_id",
+                    "reason",
+                    "created_at",
+                    "reviewed_at"
+                  ]
+                }
+              },
+              "events": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "arena",
+                        "eco"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "event_day": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "archived_at": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "title",
+                    "description",
+                    "event_day",
+                    "archived_at"
+                  ]
+                }
+              },
+              "eventRegistrations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "event_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "event_id"
+                  ]
+                }
+              },
+              "support": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "created_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "closed_at": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "subject",
+                    "body",
+                    "created_at",
+                    "closed_at"
+                  ]
+                }
+              },
+              "mobileDevices": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "device": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "last_used_at": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "revoked_at": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "device",
+                    "expires_at",
+                    "last_used_at",
+                    "revoked_at"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "profile",
+              "workouts",
+              "workoutSets",
+              "nutrition",
+              "plans",
+              "assignments",
+              "athleteProfile",
+              "coachProfile",
+              "habits",
+              "habitDays",
+              "ecoActivities",
+              "roomCoachConsents",
+              "roomAttendance",
+              "organizedRoomSessions",
+              "roomMemberships",
+              "ownedRooms",
+              "posts",
+              "comments",
+              "eventResults",
+              "reactions",
+              "reports",
+              "events",
+              "eventRegistrations",
+              "support",
+              "mobileDevices"
+            ]
+          }
+        },
+        "required": [
+          "account",
+          "exportedAt",
+          "data"
         ]
       }
     }

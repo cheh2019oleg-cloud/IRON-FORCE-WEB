@@ -14,7 +14,7 @@ def obj(fields, required=None): return {'type':'object','properties':fields,'req
 def body(schema): return {'required':True,'content':{'application/json':{'schema':schema}}}
 def response(schema,description='Відповідь сервера'): return {'description':description,'content':{'application/json':{'schema':schema}}}
 def op(path,method,summary,status='200',result=None,request=None,security=auth,errors=()):
- o={'summary':summary,'security':security,'responses':{status:response(result or {'type':'object','description':'Форма відповіді уточнюється за реалізацією Worker.'})}}
+ o={'summary':summary,'security':security,'responses':{status:response(result)}}
  for v in errors: o['responses'][str(v)]=response(e,'Помилка')
  if request: o['requestBody']=body(request)
  for var in re.findall(r'{([^}]+)}',path):
@@ -41,20 +41,6 @@ op('/account/web-sessions','get','Кількість активних WEB-сес
 op('/account/web-sessions','delete','Відкликати решту WEB-сесій',result=ok,security=cookie,errors=[401,403,404])
 op('/workouts/{workout}/sets','post','Записати підхід','201',ok,obj({'exerciseId':string(),'reps':{'type':'integer','minimum':1,'maximum':200},'weightGrams':{'type':'integer','minimum':0,'maximum':1000000}}),errors=[400,401,403,404,409])
 op('/nutrition','post','Записати харчування','201',ok,obj({'date':string(format='date'),'title':string(maxLength=120),**{key:{'type':'integer','minimum':0,'maximum':cap} for key,cap in [('kcal',20000),('proteinGrams',2000),('carbGrams',2000),('fatGrams',2000)]}}),errors=[400,401,403,409])
-for path,methods in {
-'/account/export':'get','/account/support':'get','/workouts/{workout}/sets':'get','/workouts/{workout}/sets/{set}':'delete','/nutrition':'get','/nutrition/{id}':'delete','/training/records':'get',
-'/rooms/{room}/invite':'put','/rooms/{room}/roster':'get','/rooms/{room}/progress':'get','/rooms/{room}/consent':'get put delete','/rooms/{room}/schedule':'get post','/rooms/{room}/schedule/{session}':'delete','/rooms/{room}/schedule/{session}/attendance':'get','/rooms/{room}/schedule/{session}/attendance/{member}':'put',
-'/community/people':'get','/community/posts/{post}/comments':'get post','/community/posts/{post}/comments/{comment}':'delete','/community/posts/{post}/comments/{comment}/report':'post','/community/events/{id}/result':'get put','/community/events/{id}/leaderboard':'get','/community/events/{id}/reviews':'get','/community/events/{id}/reviews/{member}':'put',
-'/admin/operations':'get','/admin/rooms/{room}/admission':'put','/admin/comments/{comment}':'put','/admin/support':'get','/admin/support/{ticket}':'delete'
-}.items():
- for method in methods.split():
-  if method in p.get(path,{}): continue
-  options={'security':cookie if path.startswith('/admin/') else auth,'errors':[401,403,404]}
-  if method=='post': options['status']='201'
-  op(path,method,'Маршрут реалізовано у чинному Worker',**options)['x-iron-force-schema-status']='route-verified-payload-not-modeled'
-p['/nutrition']['get'].setdefault('parameters',[]).append({'name':'day','in':'query','schema':string(format='date')})
-p['/community/people']['get'].setdefault('parameters',[]).append({'name':'q','in':'query','required':True,'schema':string(minLength=2,maxLength=80)})
-p['/sync/pull']['get']['parameters'].append({'name':'include','in':'query','schema':string(enum=['extended','community'])})
 date=string(format='date')
 uid=string(format='uuid')
 count={'type':'integer','minimum':0}
@@ -91,8 +77,100 @@ for path,method,fields,result,status in [
  ('/admin/rooms/{room}/admission','put',{'paused':{'type':'boolean'}},ok,'200'),
  ('/admin/comments/{comment}','put',{'decision':string(enum=['hide','dismiss'])},ok,'200'),
 ]:
- old=p[path][method]
- op(path,method,old['summary'],status,result,obj(fields),old['security'],[400,401,403,404]+([409] if '/events/' in path else []))
+ op(path,method,'Операція з даними платформи',status,result,obj(fields),cookie if path.startswith('/admin/') else auth,[400,401,403,404]+([409] if '/events/' in path else []))
+# SQL projections are intentionally modeled with their wire names (snake_case).
+def nullable(schema): return {'anyOf': [schema, {'type': 'null'}]}
+def rows(schema): return {'type': 'array', 'items': schema}
+def envelope(key, fields): return obj({key: rows(obj(fields))})
+
+timestamp = count
+attendance = string(enum=['present', 'absent', 'excused'])
+role = string(enum=['athlete', 'coach'])
+unit = string(enum=['seconds', 'grams'])
+result_state = string(enum=['submitted', 'verified', 'rejected'])
+actor = {'id': uid, 'name': string(), 'role': role}
+ticket = {'id': uid, 'subject': string(), 'body': string(), 'created_at': timestamp}
+set_row = {'id': uid, 'exercise_id': string(), 'reps': bounded(1, 200), 'weight_grams': bounded(0, 1000000)}
+macros = {key: count for key in ('kcal', 'protein_g', 'carbs_g', 'fat_g')}
+entry = {'id': uid, 'title': string(), **macros}
+session = {'id': uid, 'title': string(), 'starts_at': timestamp, 'duration_minutes': bounded(10, 240), 'cancelled_at': nullable(timestamp)}
+event_result = {'value': bounded(1, 100000000), 'state': result_state}
+post = {'id': uid, 'room_id': nullable(uid), 'body': string(), 'created_at': timestamp}
+comment = {'id': uid, 'post_id': uid, 'body': string(), 'created_at': timestamp}
+export_fields = {
+    'profile': {'email_verified_at': nullable(timestamp), 'searchable': bounded(0, 1)},
+    'workouts': {'id': uid, 'title': string(), 'minutes': count, 'completed_on': date, 'created_at': timestamp, 'source_id': nullable(uid)},
+    'workoutSets': {**set_row, 'workout_id': uid, 'created_at': timestamp},
+    'nutrition': {**entry, 'day': date, 'created_at': timestamp},
+    'plans': {'id': uid, 'title': string(), 'items': string(), 'created_at': timestamp},
+    'assignments': {'id': uid, 'room_id': uid, 'coach_id': uid, 'athlete_id': uid, 'title': string(), 'items': string(), 'created_at': timestamp},
+    'athleteProfile': {key: string() for key in ('goal', 'level', 'equipment')},
+    'coachProfile': {'specialty': string(), 'bio': string()},
+    'habits': {'id': uid, 'title': string(), 'created_at': timestamp},
+    'habitDays': {'habit_id': uid, 'day': date},
+    'ecoActivities': {'id': uid, 'activity': string(), 'activity_day': date, 'minutes': count},
+    'roomCoachConsents': {'room_id': uid, 'granted_at': timestamp},
+    'roomAttendance': {'session_id': uid, 'room_id': uid, 'status': attendance, 'recorded_at': timestamp},
+    'organizedRoomSessions': {**session, 'room_id': uid},
+    'roomMemberships': {'room_id': uid},
+    'ownedRooms': {'id': uid, 'title': string(), 'description': string(), 'accent': string(enum=['orange', 'green', 'blue'])},
+    'posts': post,
+    'comments': comment,
+    'eventResults': {'event_id': uid, **event_result, 'unit': unit, 'submitted_at': timestamp, 'reviewed_at': nullable(timestamp)},
+    'reactions': {'post_id': uid},
+    'reports': {'post_id': uid, 'reason': string(), 'created_at': timestamp, 'reviewed_at': nullable(timestamp)},
+    'events': {'id': uid, 'kind': string(enum=['arena', 'eco']), 'title': string(), 'description': string(), 'event_day': date, 'archived_at': nullable(timestamp)},
+    'eventRegistrations': {'event_id': uid},
+    'support': {**ticket, 'closed_at': nullable(timestamp)},
+    'mobileDevices': {'id': uid, 'device': string(), 'expires_at': timestamp, 'last_used_at': timestamp, 'revoked_at': nullable(timestamp)},
+}
+c['AccountExport'] = obj({
+    'account': {'$ref': '#/components/schemas/Account'},
+    'exportedAt': timestamp,
+    'data': obj({key: rows(obj(fields)) for key, fields in export_fields.items()}),
+})
+responses = {
+    '/account/export': {'get': ('Експортувати власні дані', {'$ref': '#/components/schemas/AccountExport'})},
+    '/account/support': {'get': ('Власні звернення', envelope('requests', {**ticket, 'closed_at': nullable(timestamp)}))},
+    '/workouts/{workout}/sets': {'get': ('Підходи тренування', envelope('sets', set_row))},
+    '/workouts/{workout}/sets/{set}': {'delete': ('Видалити підхід', ok)},
+    '/nutrition': {'get': ('Записи й підсумки харчування за день', obj({'day': date, 'entries': rows(obj(entry)), 'totals': obj(macros)}))},
+    '/nutrition/{id}': {'delete': ('Видалити запис харчування', ok)},
+    '/training/records': {'get': ('Особисті рекорди вправ', envelope('records', {'exercise_id': string(), 'max_weight_grams': count, 'max_reps': count, 'recorded_sets': count}))},
+    '/rooms/{room}/invite': {'put': ('Оновити код запрошення', obj({'invite': string(pattern='^[a-f0-9]{32}$')}))},
+    '/rooms/{room}/roster': {'get': ('Учасники кімнати та стан згоди', envelope('members', {**actor, 'granted_at': nullable(timestamp)}))},
+    '/rooms/{room}/progress': {'get': ('Прогрес учасників із наданою згодою', envelope('athletes', {'id': uid, 'name': string(), 'sessions': count, 'total_minutes': count}))},
+    '/rooms/{room}/consent': {'get': ('Перевірити згоду', obj({'granted': {'type': 'boolean'}})), 'put': ('Надати згоду', ok), 'delete': ('Відкликати згоду', ok)},
+    '/rooms/{room}/schedule': {'get': ('Розклад кімнати', envelope('sessions', {**session, 'status': nullable(attendance)}))},
+    '/rooms/{room}/schedule/{session}': {'delete': ('Скасувати майбутню сесію', ok)},
+    '/rooms/{room}/schedule/{session}/attendance': {'get': ('Відвідування сесії', envelope('members', {'id': uid, 'name': string(), 'status': nullable(attendance)}))},
+    '/community/people': {'get': ('Пошук видимих профілів', envelope('people', actor))},
+    '/community/posts/{post}/comments': {'get': ('Коментарі публікації', envelope('comments', {'id': uid, 'body': string(), 'created_at': timestamp, 'author': string(), 'owned': bounded(0, 1)}))},
+    '/community/posts/{post}/comments/{comment}': {'delete': ('Видалити власний коментар', ok)},
+    '/community/events/{id}/result': {'get': ('Власний результат події', obj({'unit': unit, 'result': nullable(obj(event_result))}))},
+    '/community/events/{id}/leaderboard': {'get': ('Таблиця підтверджених результатів', obj({'unit': unit, 'rankings': rows(obj({'name': string(), 'value': count, 'rank': count}))}))},
+    '/community/events/{id}/reviews': {'get': ('Результати для перевірки організатором', obj({'unit': unit, 'results': rows(obj({'user_id': uid, 'name': string(), **event_result}))}))},
+    '/admin/operations': {'get': ('Операційний стан', obj({
+        'database': {'const': 'ok'}, 'cloudCalls': count,
+        'commentReports': rows(obj({'id': uid, 'reason': string(), 'body': string(), 'created_at': timestamp})),
+        'rooms': rows(obj({'id': uid, 'title': string(), 'admission_paused': bounded(0, 1), 'owner': string(), 'members': count})),
+    }))},
+    '/admin/support': {'get': ('Відкриті звернення', envelope('requests', ticket))},
+    '/admin/support/{ticket}': {'delete': ('Закрити звернення', ok)},
+}
+for path, methods in responses.items():
+    for method, (summary, schema) in methods.items():
+        op(path, method, summary, result=schema, security=cookie if path.startswith('/admin/') else auth, errors=[401, 403, 404])
+
+p['/account/export']['get']['responses']['200']['headers'] = {
+    'Content-Disposition': {'schema': string(const='attachment; filename="iron-force-personal-data.json"')}
+}
+p['/nutrition']['get']['responses']['400'] = response(e, 'Некоректна дата')
+p['/community/people']['get']['responses']['400'] = response(e, 'Некоректний пошуковий запит')
+
+p['/nutrition']['get']['parameters'] = [{'name':'day','in':'query','schema':date}]
+p['/community/people']['get']['parameters'] = [{'name':'q','in':'query','required':True,'schema':string(minLength=2,maxLength=80)}]
+p['/sync/pull']['get']['parameters'].append({'name':'include','in':'query','schema':string(enum=['extended','community'])})
 for path in p:
  if path.startswith('/admin/'):
   for method, item in p[path].items():
