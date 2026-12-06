@@ -1648,8 +1648,17 @@ var fail2 = /* @__PURE__ */ __name((error, status) => json2({ error }, status), 
 var sessionCookie = /* @__PURE__ */ __name((token, duration, url) => `iron_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${duration}${["localhost", "127.0.0.1"].includes(url.hostname) && url.protocol === "http:" ? "" : "; Secure"}`, "sessionCookie");
 var field = /* @__PURE__ */ __name((body, key) => typeof body[key] === "string" ? body[key] : "", "field");
 var maxAge = 7 * 86400;
+async function webLogin(db, account, authorizedHash, tokenHash, url, status) {
+  const newToken = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const [, createdSession] = await db.batch([
+    db.prepare("DELETE FROM sessions WHERE expires_at <= ? OR token_hash = ?").bind(Date.now(), tokenHash),
+    db.prepare("INSERT INTO sessions SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM account_suspensions WHERE user_id=?) AND EXISTS (SELECT 1 FROM users WHERE id=? AND password_hash=?)").bind(await digest(newToken), account.id, Date.now() + 1e3 * maxAge, account.id, account.id, authorizedHash)
+  ]);
+  if (!createdSession.meta.changes) return fail2("credentials", 401);
+  return json2({ account: account }, status, { "Set-Cookie": sessionCookie(newToken, maxAge, url) });
+}
 var worker_default = {
-  async fetch(request, { DB, IRON_ADMIN_USER_ID, IRON_ADMIN_TOTP_SECRET, IRON_AI_LOCAL_KEY, IRON_MODEL, AI, IRON_AI_DAILY_LIMIT, IRON_REQUIRE_VERIFIED_EMAIL, IRON_MAIL_API_KEY, IRON_MAIL_FROM, IRON_PUBLIC_ORIGIN, IRON_MAIL }, execution) {
+  async fetch(request, { DB, IRON_ADMIN_USER_ID, IRON_ADMIN_TOTP_SECRET, IRON_AI_LOCAL_KEY, IRON_MODEL, AI, IRON_AI_DAILY_LIMIT, IRON_REQUIRE_VERIFIED_EMAIL, IRON_MAIL_API_KEY, IRON_MAIL_FROM, IRON_PUBLIC_ORIGIN, IRON_MAIL, IRON_GOOGLE }, execution) {
     try {
       const url = new URL(request.url);
       const path = url.pathname;
@@ -1662,6 +1671,8 @@ var worker_default = {
           return json2({ status: "database_unavailable" }, 503);
         }
       }
+      const googleRoute = method === "POST" && path.match(/^\/api\/v1\/auth\/google\/(web|mobile)\/(challenge|link|login)$/);
+      const nativeGoogle = googleRoute && googleRoute[1] === "mobile";
       const nativeCredentials = /^\/api\/v1\/auth\/mobile\/(login|refresh|logout)$/.test(path);
       const emailCredentials = path.startsWith("/api/v1/auth/email/");
       const authorization = request.headers.get("Authorization");
@@ -1669,8 +1680,8 @@ var worker_default = {
       const cookie = request.headers.get("Cookie");
       const secure = url.protocol === "https:" || ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
       const nativeEmail = emailCredentials && origin === null && !cookie;
-      if ((nativeCredentials || nativeEmail || authorization) && !secure) return fail2("transport", 403);
-      if (nativeCredentials || nativeEmail || authorization) {
+      if ((nativeCredentials || nativeEmail || nativeGoogle || authorization) && !secure) return fail2("transport", 403);
+      if (nativeCredentials || nativeEmail || nativeGoogle || authorization) {
         if (origin !== null || cookie?.match(/(?:^|;\s*)iron_session=/)) return fail2("origin", 403);
       } else if (!["GET", "HEAD"].includes(method) && origin !== url.origin) return fail2("origin", 403);
       const token = cookie?.match(/(?:^|;\s*)iron_session=([a-f0-9]{64})(?:;|$)/)?.[1];
@@ -1775,13 +1786,7 @@ var worker_default = {
         }
         if (requireVerified && !await verification(DB, account2.id)) return fail2("verification_required", 403);
         if (nativeCredentials) return await mobileLogin(DB, account2, field(input, "device").trim(), authorizedHash);
-        const newToken = hex(crypto.getRandomValues(new Uint8Array(32)));
-        const [, createdSession] = await DB.batch([
-          DB.prepare("DELETE FROM sessions WHERE expires_at <= ? OR token_hash = ?").bind(Date.now(), tokenHash),
-          DB.prepare("INSERT INTO sessions SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM account_suspensions WHERE user_id=?) AND EXISTS (SELECT 1 FROM users WHERE id=? AND password_hash=?)").bind(await digest(newToken), account2.id, Date.now() + 1e3 * maxAge, account2.id, account2.id, authorizedHash)
-        ]);
-        if (!createdSession.meta.changes) return fail2("credentials", 401);
-        return json2({ account: account2 }, register ? 201 : 200, { "Set-Cookie": sessionCookie(newToken, maxAge, url) });
+        return await webLogin(DB, account2, authorizedHash, tokenHash, url, register ? 201 : 200);
       }
       if (path === "/api/v1/logout" && method === "POST") {
         if (authorization) return fail2("origin", 403);
@@ -1793,6 +1798,76 @@ var worker_default = {
       ).bind(tokenHash, Date.now()).first();
       if (authorization && !account) return fail2("unauthorized", 401);
       if (requireVerified && account && !await verification(DB, account.id)) return fail2("verification_required", 403);
+      if (googleRoute) {
+        if (!IRON_GOOGLE) return fail2("unavailable", 503);
+        const [, platform, action] = googleRoute;
+        if (platform === "web" && authorization) return fail2("origin", 403);
+        if (action === "login" && authorization) return fail2("origin", 403);
+        const input = await body();
+        const purpose = action === "challenge" ? input.purpose : action;
+        if (purpose !== "login" && purpose !== "link") return fail2("invalid", 400);
+        if (purpose === "link" && (!account || !await verification(DB, account.id))) return fail2("unauthorized", 401);
+        const linkedUser = purpose === "link" ? account.id : null;
+        const now = Date.now();
+        if (action === "challenge") {
+          const bucket = "google:" + await digest(request.headers.get("CF-Connecting-IP") || "local");
+          const budget = await DB.prepare(
+            "INSERT INTO auth_budget VALUES (?,1,?) ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN expires_at<=? THEN 1 ELSE MIN(attempts+1,13) END, expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END RETURNING attempts"
+          ).bind(bucket, now + 600000, now, now).first();
+          if (!budget || budget.attempts > 12) return json2({ error: "rate" }, 429, { "Retry-After": "600" });
+          const nonce = hex(crypto.getRandomValues(new Uint8Array(32)));
+          await DB.batch([
+            DB.prepare("DELETE FROM google_challenges WHERE expires_at<=?").bind(now),
+            DB.prepare("INSERT INTO google_challenges VALUES (?,?,?,?,?)").bind(await digest(nonce), platform, purpose, linkedUser, now + 300000)
+          ]);
+          return json2({ nonce, expiresIn: 300 });
+        }
+        const { nonce, credential } = input;
+        if (typeof nonce !== "string" || !/^[a-f0-9]{64}$/.test(nonce) || typeof credential !== "string" || !credential) return fail2("invalid", 400);
+        if (purpose === "link" && !validPassword(input.password)) return fail2("invalid", 400);
+        const device = field(input, "device").trim();
+        if (purpose === "login" && platform === "mobile" && (!device || device.length > 80)) return fail2("invalid", 400);
+        const challenge = await DB.prepare(
+          "DELETE FROM google_challenges WHERE nonce_hash=? AND platform=? AND purpose=? AND user_id IS ? AND expires_at>? RETURNING nonce_hash"
+        ).bind(await digest(nonce), platform, purpose, linkedUser, now).first();
+        if (!challenge) return fail2("invalid_challenge", 400);
+        let assertion;
+        try {
+          assertion = await IRON_GOOGLE.fetch(new Request("https://iron-google.internal/verify", {
+            method: "POST",
+            body: JSON.stringify({ nonce, token: credential, platform }),
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(5000)
+          }));
+        } catch {
+          return fail2("unavailable", 503);
+        }
+        if (assertion.status >= 500) return fail2("unavailable", 503);
+        if (!assertion.ok) return fail2("credentials", 401);
+        const identity = await assertion.json();
+        if (typeof identity.subject !== "string" || !identity.subject || identity.subject.length > 255) return fail2("credentials", 401);
+        if (purpose === "link") {
+          if (!identity.authoritativeEmail || identity.email !== account.email) return fail2("credentials", 401);
+          const current = await DB.prepare("SELECT salt,password_hash FROM users WHERE id=?").bind(linkedUser).first();
+          if (!current || !equal(await passwordHash(input.password, current.salt), current.password_hash)) return fail2("credentials", 401);
+          const linked = await DB.prepare(`INSERT INTO google_identities(subject,user_id,linked_at)
+            SELECT ?,u.id,? FROM users u WHERE u.id=? AND u.password_hash=? AND NOT EXISTS(SELECT 1 FROM account_suspensions WHERE user_id=u.id)
+            ON CONFLICT DO NOTHING`).bind(identity.subject, now, linkedUser, current.password_hash).run();
+          if (!linked.meta.changes) {
+            const same = await DB.prepare("SELECT 1 FROM google_identities WHERE user_id=? AND subject=?").bind(linkedUser, identity.subject).first();
+            if (!same) return fail2("identity_conflict", 409);
+          }
+          return json2({ ok: true });
+        }
+        const row = await DB.prepare(`SELECT u.id,u.name,u.email,u.role,u.password_hash FROM google_identities g
+          JOIN users u ON u.id=g.user_id JOIN account_settings a ON a.user_id=u.id
+          WHERE g.subject=? AND a.email_verified_at IS NOT NULL
+          AND NOT EXISTS(SELECT 1 FROM account_suspensions WHERE user_id=u.id)`).bind(identity.subject).first();
+        if (!row) return fail2("credentials", 401);
+        const { password_hash: authorizedHash, ...linkedAccount } = row;
+        if (platform === "mobile") return await mobileLogin(DB, linkedAccount, device, authorizedHash);
+        return await webLogin(DB, linkedAccount, authorizedHash, tokenHash, url, 200);
+      }
       if (path === "/api/v1/auth/devices" || path.startsWith("/api/v1/auth/devices/")) {
         return account ? await mobileDevices(DB, account, path, method) : fail2("unauthorized", 401);
       }

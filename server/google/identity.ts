@@ -7,6 +7,7 @@ export async function verifyGoogleIdentity(
   audience: string,
   expectedNonce: string,
   keys: JWTVerifyGetKey = googleKeys,
+  authorizedParties: readonly string[] = [audience],
 ) {
   if (!audience || expectedNonce.length < 32 || token.length > 8192) {
     throw new Error("Invalid Google identity input");
@@ -20,7 +21,8 @@ export async function verifyGoogleIdentity(
     clockTolerance: 10,
   });
   if (payload.nonce !== expectedNonce || !payload.sub ||
-      (payload.azp !== undefined && payload.azp !== audience)) {
+      (payload.azp !== undefined &&
+        (typeof payload.azp !== "string" || !authorizedParties.includes(payload.azp)))) {
     throw new Error("Google identity binding failed");
   }
 

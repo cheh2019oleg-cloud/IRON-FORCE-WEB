@@ -4,10 +4,16 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { Miniflare } from "miniflare";
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
+import { verifyGoogleIdentity } from "../server/google/identity.ts";
 
 const root = new URL("../", import.meta.url);
 const base = "https://iron-force-recovery.invalid";
 const mail = [];
+const google = process.argv.includes("--google");
+const fixture = google ? await generateKeyPair("RS256") : null;
+const testKeys = fixture ? createLocalJWKSet({ keys: [await exportJWK(fixture.publicKey)] }) : null;
+const audience = "local-google-audience";
 let mailReady = false;
 const responseSamples = [];
 const runtime = new Miniflare({
@@ -17,6 +23,14 @@ const runtime = new Miniflare({
   d1Databases: ["DB"],
   bindings: { IRON_REQUIRE_VERIFIED_EMAIL: "1", IRON_PUBLIC_ORIGIN: base },
   serviceBindings: {
+    ...(google && { IRON_GOOGLE: async (request) => {
+      const { token, nonce } = await request.json();
+      try {
+        return Response.json(await verifyGoogleIdentity(token, audience, nonce, testKeys));
+      } catch {
+        return new Response(null, { status: 401 });
+      }
+    } }),
     IRON_MAIL: async (request) => {
       if (new URL(request.url).pathname === "/ready") return new Response(null, { status: mailReady ? 204 : 503 });
       mail.push(await request.json());
@@ -58,18 +72,20 @@ from pathlib import Path
 import sqlite3, json, sys
 sql = ''
 statements = []
-for line in Path(sys.argv[1]).read_text().splitlines(keepends=True):
-    sql += line
-    if sqlite3.complete_statement(sql):
-        statements.append(sql.strip())
-        sql = ''
+for path in sys.argv[1:]:
+    for line in Path(path).read_text().splitlines(keepends=True):
+        sql += line
+        if sqlite3.complete_statement(sql):
+            statements.append(sql.strip())
+            sql = ''
 print(json.dumps(statements))
-`, fileURLToPath(new URL("database/schema.sql", root))], { encoding: "utf8" }));
+`, fileURLToPath(new URL("database/schema.sql", root)),
+    ...(google ? [fileURLToPath(new URL("database/next/0023_google_identity.sql", root))] : [])], { encoding: "utf8" }));
   const db = await runtime.getD1Database("DB");
   await db.batch(statements.map((sql) => db.prepare(sql)));
 
   const password = randomUUID();
-  const user = { email: "athlete@recovery.invalid", name: "Recovery Athlete", role: "athlete", password };
+  const user = { email: google ? "iron-force-local-fixture@gmail.com" : "athlete@recovery.invalid", name: "Recovery Athlete", role: "athlete", password };
   const other = { ...user, email: "other@recovery.invalid", name: "Recovery Other" };
   assert.equal((await api("ready", 503)).value.status, "configuration_required");
   mailReady = true;
@@ -122,6 +138,46 @@ print(json.dumps(statements))
     execFileSync("python3", [fileURLToPath(new URL("tools/check-android-contract.py", root)), "--samples"], {
       input: JSON.stringify(responseSamples), stdio: ["pipe", "inherit", "inherit"],
     });
+  }
+
+  if (google) {
+    const googleRoute = (platform, action) => `auth/google/${platform}/${action}`;
+    async function credential(nonce, email = user.email) {
+      return new SignJWT({ nonce, email, email_verified: true })
+        .setProtectedHeader({ alg: "RS256" })
+        .setIssuer("https://accounts.google.com").setAudience(audience)
+        .setSubject("test-google-subject").setIssuedAt().setExpirationTime("2m")
+        .sign(fixture.privateKey);
+    }
+    async function challenge(platform, purpose, cookie) {
+      return (await api(googleRoute(platform, "challenge"), 200, {
+        cookie, native: platform === "mobile", data: { purpose },
+      })).value.nonce;
+    }
+
+    let nonce = await challenge("web", "login");
+    await api(googleRoute("web", "login"), 401, { data: { nonce, credential: await credential(nonce) } });
+    nonce = await challenge("web", "link", web.cookie);
+    await api(googleRoute("web", "link"), 401, { cookie: web.cookie, data: { nonce, password, credential: await credential(nonce, "different@gmail.com") } });
+    nonce = await challenge("web", "link", web.cookie);
+    const link = { nonce, password, credential: await credential(nonce) };
+    await api(googleRoute("web", "link"), 400, { cookie: otherWeb.cookie, data: link });
+    await api(googleRoute("web", "link"), 200, { cookie: web.cookie, data: link });
+    await api(googleRoute("web", "link"), 400, { cookie: web.cookie, data: link });
+    nonce = await challenge("web", "login");
+    const login = { nonce, credential: await credential(nonce), device: "Google Android test" };
+    await api(googleRoute("mobile", "login"), 400, { native: true, data: login });
+    await api(googleRoute("web", "login"), 403, { native: true, data: login });
+    const googleWeb = await api(googleRoute("web", "login"), 200, { data: login });
+    assert.equal(googleWeb.value.account.id, web.value.account.id);
+    nonce = await challenge("mobile", "login");
+    const googleMobile = await api(googleRoute("mobile", "login"), 200, {
+      native: true, data: { ...login, nonce, credential: await credential(nonce) },
+    });
+    assert.equal(googleMobile.value.account.id, web.value.account.id);
+    const records = await api("workouts", 200, { bearer: googleMobile.value.accessToken });
+    assert.ok(records.value.workouts.some((entry) => entry.id === workout.value.workout.id));
+    console.log("Google challenge isolation, linking, replay rejection, and shared WEB/Android sessions passed.");
   }
 
   const rotated = await api("auth/mobile/refresh", 200, { native: true, data: { refreshToken: mobile.value.refreshToken } });
