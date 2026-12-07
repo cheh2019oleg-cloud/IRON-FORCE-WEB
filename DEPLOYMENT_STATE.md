@@ -14,3 +14,14 @@ HTTPS і перевірка TLS пройшли для основного дом�
 Повторна перевірка перед Cloudflare-прийманням підтвердила HTTPS чинного BRO ADS AI, доступність усіх чотирьох публічних сторінок Branding і `200 ready` на чинному staging. Wrangler не виявив активної авторизації. Створення окремого кандидата, резервне копіювання й пробний відкат очікують авторизації в чинному акаунті Cloudflare.
 
 Локальний dry run Wrangler зібрав WEB Worker з окремими прив’язками D1, Workers AI, Gmail та Google Identity. Обидва приватні Worker також зібрано з вимкненими публічними адресами та preview URL. Цей прогін не створював cloud-ресурсів.
+
+## Ізольований кандидат Cloudflare · 7 грудня 2026
+
+- HTTPS-кандидат працює як `iron-force-web-acceptance`. Cloudflare підтвердив окремі прив’язки `DB`, `IRON_MAIL`, `IRON_GOOGLE` і `AI`. На статичних сторінках увімкнено `X-Robots-Tag: noindex, nofollow`. [Кандидат](https://iron-force-web-acceptance.cheh2021-oleg.workers.dev/)
+- Кандидат використовує D1 `iron-force-web-acceptance` (EEUR, `321390fe-38a7-4b0e-b705-642550ca7868`). У журналі 23 міграції, включно з `0023_google_identity.sql`. Основний домен, DNS і чинні staging-ресурси залишилися без змін.
+- Перевірено Time Travel bookmark `00000000-0000003a-0000513a-dd77179b32490905c2ee44d9125721e8`. SQL-експорт після міграцій не містить облікових записів. Його SHA-256 — `3d9b9000eecdeb62c02d43ee78cbc06d5f205de31647006abe3284e7f12e198c`. Експорт пройшов локальну перевірку цілісності й відновлення в другій хмарній D1 `iron-force-web-acceptance-restore`. Відновлена D1 має всі 23 записи міграцій і обидві таблиці Google Identity. Вона не прив’язана до WEB.
+- Відкат коду кандидата перевірено з версії `a1baa541-d757-48ac-80b4-cb7780e2fefd` на `318bf17c-5aee-496f-a58d-1f237ff4df65` із перевіркою `200 ok`. Активна версія `804f1f56-eded-461c-8f68-1fe1b50a2837` використовує код `ad39e39` і пройшла повторну перевірку health після прибирання тимчасового адміністратора.
+- Приватний Gmail Worker `iron-force-mail-acceptance` має `GMAIL_CLIENT_ID` і `GMAIL_CLIENT_SECRET`. Новий production `GMAIL_REFRESH_TOKEN` потрібен для завершення конфігурації. Кандидат повертає `503 configuration_required`, а реєстрація повертає `503 unavailable` до створення акаунта, поки Gmail недоступний.
+- Приватний Worker `iron-force-identity-acceptance` розгорнуто. Публічний endpoint конфігурації поки повертає `clientId: null`. Приймання фактичного Google Sign-In очікує окремого Web OAuth-клієнта й точного походження кандидата.
+
+[Результати хмарного приймання по модулях](PUBLISH.md#приймання-ізольованого-кандидата-7-грудня-2026)
