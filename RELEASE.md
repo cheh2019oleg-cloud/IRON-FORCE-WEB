@@ -14,13 +14,22 @@
 | Google Identity | Прив’язка `IRON_GOOGLE` до приватного `iron-force-identity-acceptance`. Схема D1 містить міграцію 0023. |
 | IRON AI | Прив’язка `AI`; до 100 запитів моделі за добу UTC через серверний лічильник, далі базові правила. Gemini залишають у контрольованому внутрішньому тесті. Тариф не змінюється. |
 | Статичні файли | `ASSETS` із `.release/public`. Головна й інформаційні сторінки доступні для індексації. Кабінет та API виключено з sitemap. |
-| Адміністрування | Перед прийманням production створити постійного уповноваженого адміністратора зі своїм TOTP. Використовувати `IRON_ADMIN_USER_ID` та `IRON_ADMIN_TOTP_SECRET` у Worker Secrets. |
+| Адміністрування | Призначити чинний підтверджений акаунт за вибором власника. Використовувати `IRON_ADMIN_USER_ID` та `IRON_ADMIN_TOTP_SECRET` у Worker Secrets. [Конфігурація адміністратора](PRODUCTION_ADMIN.md) |
 
-Умови публічного випуску, контакти й уточнення щодо згоди тренеру та IRON AI підготовлено чотирма мовами. Перед запуском власник має погодити ці тексти. [Production-конфігурація](wrangler.release.jsonc) · [Інтеграція Google](GOOGLE_INTEGRATION.md)
+Умови публічного випуску, контакти й уточнення щодо згоди тренеру та IRON AI підготовлено чотирма мовами. Українська редакція до остаточного погодження власником містить формулювання для всіх публічних сторінок і перелік потрібних реквізитів. [Юридичні тексти до погодження](LAUNCH_LEGAL_REVIEW.md) · [Production-конфігурація](wrangler.release.jsonc) · [Інтеграція Google](GOOGLE_INTEGRATION.md)
 
 ## Стан перед перемиканням · 7 грудня 2026
 
-**NO-GO для перемикання домену.** Прийнятий Cloudflare-кандидат пройшов браузерні сценарії нижче. Production-збірку з origin `https://broadsai.pp.ua` зібрано з `2949b24`. Пройшли локальна перевірка юридичних сторінок, навігації, `robots.txt` і sitemap та Wrangler `versions upload --dry-run`. Під час підготовки Cloudflare мережевий шлюз повертав HTTP 503. Хмарний ID нового випуску, видалення останніх тестових записів і свіжий експорт D1 ще слід підтвердити.
+**NO-GO для перемикання домену.** Свіжий експорт D1 підтверджено. Очікуються точна перевірка DNS Proxy, додавання production origin в Google, погодження юридичних текстів і постійного адміністратора та завантаження підготовленої версії Worker. Окрема команда власника потрібна для активації і маршруту.
+
+| Контроль | Фактичний стан |
+| --- | --- |
+| D1 | 7 грудня 2026 о 16:50 за Києвом одержано новий Time Travel bookmark та експорт того самого D1 кандидата після прибирання трьох тимчасових акаунтів. SQL відновлено в SQLite, `integrity_check`, `foreign_key_check` і 23 міграції підтверджено. Попереднє відновлення в окрему Cloudflare D1 уже пройшло. [Контрольні суми й bookmark](DEPLOYMENT_STATE.md) |
+| Google OAuth | У **IRON FORCE WEB Acceptance → Authorized JavaScript origins** підтверджено тільки `https://iron-force-web-acceptance.cheh2021-oleg.workers.dev`. Для запуску додати `https://broadsai.pp.ua`, зберігши origin кандидата й той самий Client ID. Gmail-клієнт окремий. [WEB OAuth-клієнт](https://console.cloud.google.com/auth/clients/660063892876-0n8bad9me679jk1gd8gkveq4d4jagnaf.apps.googleusercontent.com?project=gen-lang-client-0257272526) |
+| Pages і DNS | Чинний Pages deployment і custom domain підтверджено повторно, список Worker Routes порожній. API DNS повернув 403 `10000`, Dashboard відкрив сторінку входу. Точні `Type`, `Target` і `Proxy status` apex-запису слід звірити в Cloudflare DNS Records. |
+| Релізна версія | Production-збірку з origin `https://broadsai.pp.ua` зібрано з `2949b24`. Локальна перевірка юридичних сторінок, навігації, `robots.txt`, sitemap і Wrangler `versions upload --dry-run` пройшла. Останнє читання Cloudflare підтвердило активну приймальну версію `d2ee2193-af73-4b1b-a8c5-da48f3548518`. |
+
+Нижче наведено результати попереднього приймання браузерних модулів.
 
 | Сценарій | Перевірено на ізольованому Cloudflare-кандидаті |
 | --- | --- |
@@ -41,16 +50,16 @@ BRO ADS AI працює в Cloudflare Pages проєкті `broadsai-home`, гі
 
 7 грудня 2026 року основний домен, Pages alias і канонічний deployment повернули HTTPS 200 зі сторінкою BRO ADS AI. Окремий HTTP-запит до основного домену повернув 301 на HTTPS. Публічний DNS показав сервери `raegan.ns.cloudflare.com` і `santino.ns.cloudflare.com`, адреси Cloudflare в A/AAAA та три MX Cloudflare Email Routing. API приватних DNS-записів повернув 403 для поточних дозволів. Перед переходом звірити в DNS Dashboard чинний apex-запис, його ціль і стан Proxy. Зберегти цю інформацію разом із знімком для відкату.
 
-Принцип відкату — прибрати лише створений Worker Route. Чинна прив’язка Pages залишається активною протягом перемикання. Через це відкат не потребує зміни DNS і очікування TTL. Після видалення маршруту перевірити HTTPS 200 і заголовок BRO ADS AI на основному домені та доступність канонічного deployment. Фактичний час перемикання буде виміряно після погодження. [Пріоритет маршрутів Cloudflare](https://developers.cloudflare.com/workers/configuration/routing/routes/) · [Проксійований Pages-домен](https://developers.cloudflare.com/pages/configuration/custom-domains/)
+Принцип відкату — прибрати лише створений Worker Route. Чинна прив’язка Pages залишається активною протягом перемикання. Через це відкат не потребує зміни DNS і очікування TTL. Після видалення маршруту перевірити HTTPS 200 і заголовок BRO ADS AI на основному домені та доступність канонічного deployment. 7 грудня пряма перевірка чинного apex, Pages alias і канонічного deployment повторно підтвердила HTTPS 200 і заголовок `BRO ADS AI — Креативна рекламна студія`. Фактичне видалення маршруту на apex і час відкату залишаються предметом погодженого перемикання. [Пріоритет маршрутів Cloudflare](https://developers.cloudflare.com/workers/configuration/routing/routes/) · [Проксійований Pages-домен](https://developers.cloudflare.com/pages/configuration/custom-domains/)
 
 ## Порядок перемикання після погодження
 
 1. Звірити актуальний Pages deployment, стан apex DNS і відсутність накладених маршрутів. Підготувати Time Travel bookmark та перевірений приватний SQL-експорт D1. Перевірити наявність адміністратора й затвердження текстів.
 2. Додати production origin до WEB OAuth-клієнта. Зібрати і перевірити точну версію коду за командами нижче. Перед активацією звірити всі прив’язки й секрети з таблицею.
 3. Завантажити версію через Wrangler Versions, якщо її ще не завантажено. Перевірити її ID, D1, прив’язки, `IRON_PUBLIC_ORIGIN` і `GOOGLE_WEB_CLIENT_ID`, а також підтвердити, що завантаження не змінило активну версію. Після погодження розгорнути саме цей ID на Worker, який обслуговуватиме новий маршрут.
-4. Ще раз отримати список маршрутів з `GET /zones/{zone_id}/workers/routes`. Якщо виявлено накладення, зупинити перемикання. Створити маршрут через `POST /zones/{zone_id}/workers/routes` із тілом `{"pattern":"broadsai.pp.ua/*","script":"iron-force-web-acceptance"}` і зберегти повернений ID. Конфігураційний файл не містить маршруту. Перемикання зберігає Pages custom domain і DNS.
+4. Отримати список маршрутів через `GET /zones/{zone_id}/workers/routes` для зони `cf43c0f0ecc16fe985a4570cf798ec82`. Зупинити перемикання, якщо список відрізняється від погодженого знімка, Pages domain неактивний або Proxy не підтверджено. Створити маршрут через `POST /zones/{zone_id}/workers/routes` із тілом `{"pattern":"broadsai.pp.ua/*","script":"iron-force-web-acceptance"}`. Зберегти повернений ID та звірити його з повторним `GET`. Якщо відповідь на `POST` втрачено, спочатку прочитати список маршрутів і з’ясувати результат. Перемикання зберігає Pages custom domain і DNS.
 5. Перевірити HTTPS, головну та політики, `/api/v1/health`, `/api/v1/ready`, Google Sign-In у реальному браузері, фактичне надсилання обох листів із `https://broadsai.pp.ua` і відкликання старих сесій. Перевірити базові ролі й IRON AI.
-6. За відмови критичної перевірки видалити тільки новий маршрут через `DELETE /zones/{zone_id}/workers/routes/{new_route_id}`. Перевірити повернення BRO ADS AI у чистому браузері та у браузері з попередньо відкритим IRON FORCE. Якщо потрібно, окремо повернути попередню версію WEB Worker за її ID. Використовувати D1 Time Travel тільки для відновлення даних за окремим погодженням.
+6. За відмови критичної перевірки негайно виконати процедуру відкату нижче.
 
 ```bash
 npm ci
@@ -58,3 +67,9 @@ npm run build:web
 node tools/prepare-release-assets.mjs
 npx wrangler versions upload --dry-run --config wrangler.release.jsonc --outdir .release/bundle
 ```
+
+## Відкат після погодженого перемикання
+
+1. Перевірити за знімком `GET /zones/{zone_id}/workers/routes/{new_route_id}`, що збігаються ID, шаблон `broadsai.pp.ua/*` та Worker `iron-force-web-acceptance`. Якщо маршрут існує і всі три поля збігаються, виконати `DELETE /zones/{zone_id}/workers/routes/{new_route_id}`. Якщо цього ID вже немає, звірити список маршрутів і перейти до перевірки сайту. При розбіжності не видаляти сторонні маршрути. [Cloudflare Workers Routes API](https://developers.cloudflare.com/api/resources/workers/subresources/routes/methods/get/)
+2. Перевірити, що список маршрутів відповідає знімку, Pages custom domain має статус `active`, а apex і канонічний Pages deployment віддають HTTPS 200 з заголовком BRO ADS AI. На apex перевірити чистий браузер і браузер, в якому перед відкатом був відкритий IRON FORCE. Записати момент DELETE і момент відновленої відповіді.
+3. Якщо потрібно відкотити код кандидата, окремо повернути попередній перевірений Worker version ID. Записи, що надійшли до D1 під час короткого випуску, мають зберегтися. Відновлення D1 на старішу точку виконувати тільки за окремим погодженням після зупинки запису і збереження нового експорту.
