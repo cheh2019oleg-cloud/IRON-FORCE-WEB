@@ -131,6 +131,8 @@ print(json.dumps(statements))
   const user = { email: google ? "iron-force-local-fixture@gmail.com" : "athlete@recovery.invalid", name: "Recovery Athlete", role: "athlete", password };
   const other = { ...user, email: "other@recovery.invalid", name: "Recovery Other" };
   assert.equal((await api("ready", 503)).value.status, "configuration_required");
+  await api("register", 503, { data: user });
+  assert.equal(await db.prepare("SELECT count(*) AS accounts FROM users").first("accounts"), 0);
   mailReady = true;
   const ready = await api("ready", 200);
   assert.equal(ready.value.status, "ready");

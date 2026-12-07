@@ -713,6 +713,18 @@ function mailReady(mail) {
   return !!linkOrigin(mail) && (!!mail.key && !!mail.sender || !!mail.transport);
 }
 __name(mailReady, "mailReady");
+async function mailAvailable(mail) {
+  if (!mailReady(mail)) return false;
+  if (!mail.transport) return true;
+  try {
+    const result = await mail.transport.fetch(new Request("https://iron-mail.internal/ready", {
+      signal: AbortSignal.timeout(4500)
+    }));
+    return result.status === 204;
+  } catch {
+    return false;
+  }
+}
 function linkOrigin(mail) {
   try {
     const url = new URL(mail.origin ?? "");
@@ -1787,17 +1799,7 @@ var worker_default = {
         } catch {
           return json2({ status: "database_unavailable" }, 503);
         }
-        let ready = !requireVerified || mailReady(mail);
-        if (ready && requireVerified && mail.transport) {
-          try {
-            const result = await mail.transport.fetch(new Request("https://iron-mail.internal/ready", {
-              signal: AbortSignal.timeout(4500)
-            }));
-            ready = result.status === 204;
-          } catch {
-            ready = false;
-          }
-        }
+        const ready = !requireVerified || await mailAvailable(mail);
         return json2({ status: ready ? "ready" : "configuration_required" }, ready ? 200 : 503);
       }
       if (method === "POST" && path.startsWith("/api/v1/auth/email/")) {
@@ -1828,10 +1830,10 @@ var worker_default = {
         let authorizedHash;
         const register = path.endsWith("/register");
         if (register) {
-          if (requireVerified && !mailReady(mail)) return fail2("unavailable", 503);
           const name = field(input, "name").trim();
           const role = field(input, "role");
           if (!name || name.length > 80 || role !== "athlete" && role !== "coach") return fail2("invalid", 400);
+          if (requireVerified && !await mailAvailable(mail)) return fail2("unavailable", 503);
           const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
           account2 = { id: crypto.randomUUID(), email, name, role };
           const hash = await passwordHash(password, salt);
