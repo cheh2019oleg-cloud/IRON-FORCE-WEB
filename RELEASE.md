@@ -20,14 +20,14 @@
 
 ## Стан перед перемиканням · 7 грудня 2026
 
-**NO-GO для перемикання домену.** Свіжий експорт D1 підтверджено. Очікуються точна перевірка DNS Proxy, додавання production origin в Google, погодження юридичних текстів і постійного адміністратора та завантаження підготовленої версії Worker. Окрема команда власника потрібна для активації і маршруту.
+**NO-GO для перемикання домену.** Свіжий експорт D1, DNS Proxy і неактивна версія Worker підтверджені. Залишаються збереження production origin у Google, погодження й локалізація юридичних текстів та призначення постійного адміністратора. Окрема команда власника потрібна для активації і маршруту.
 
 | Контроль | Фактичний стан |
 | --- | --- |
 | D1 | 7 грудня 2026 о 16:50 за Києвом одержано новий Time Travel bookmark та експорт того самого D1 кандидата після прибирання трьох тимчасових акаунтів. SQL відновлено в SQLite, `integrity_check`, `foreign_key_check` і 23 міграції підтверджено. Попереднє відновлення в окрему Cloudflare D1 уже пройшло. [Контрольні суми й bookmark](DEPLOYMENT_STATE.md) |
 | Google OAuth | У **IRON FORCE WEB Acceptance → Authorized JavaScript origins** підтверджено тільки `https://iron-force-web-acceptance.cheh2021-oleg.workers.dev`. Для запуску додати `https://broadsai.pp.ua`, зберігши origin кандидата й той самий Client ID. Gmail-клієнт окремий. [WEB OAuth-клієнт](https://console.cloud.google.com/auth/clients/660063892876-0n8bad9me679jk1gd8gkveq4d4jagnaf.apps.googleusercontent.com?project=gen-lang-client-0257272526) |
-| Pages і DNS | Чинний Pages deployment і custom domain підтверджено повторно, список Worker Routes порожній. API DNS повернув 403 `10000`, Dashboard відкрив сторінку входу. Точні `Type`, `Target` і `Proxy status` apex-запису слід звірити в Cloudflare DNS Records. |
-| Релізна версія | Production-збірку з origin `https://broadsai.pp.ua` зібрано з `2949b24`. Локальна перевірка юридичних сторінок, навігації, `robots.txt`, sitemap і Wrangler `versions upload --dry-run` пройшла. Останнє читання Cloudflare підтвердило активну приймальну версію `d2ee2193-af73-4b1b-a8c5-da48f3548518`. |
+| Pages і DNS | 7 грудня 2026 року власник у Cloudflare DNS підтвердив запис `broadsai.pp.ua`: `CNAME` → `broadsai-home.pages.dev`, `Proxied`, TTL `Auto`. Блокер DNS закрито. Pages custom domain активний, а в контрольному знімку список Worker Routes порожній. |
+| Релізна версія | Код `2949b24` завантажено як неактивну версію `35323a4d-8237-4f99-959f-750bde1600b4`. У Cloudflare підтверджено production origin, D1, `IRON_MAIL`, `IRON_GOOGLE`, `AI`, `ASSETS` і наявність `GOOGLE_WEB_CLIENT_ID`. Активною лишається приймальна версія `d2ee2193-af73-4b1b-a8c5-da48f3548518`. Після погодження текстів й адміністратора перевірити похідну версію з остаточними файлами та двома адміністраторськими секретами. |
 
 Нижче наведено результати попереднього приймання браузерних модулів.
 
@@ -42,13 +42,13 @@
 | ADMIN CENTER | Попереднє Cloudflare-приймання охопило TOTP, ролі, модерацію та відкликання сесій. На production-збірці локальний Chromium додатково перевірив панель власника, TOTP, відсутність панелі у спортсмена, призупинення, відновлення, відкликання сесії та записи аудиту. |
 | Відновлення і навантаження | Попередній SQL-експорт відновлено в окрему Cloudflare D1 із перевіркою 23 міграцій. Попередній відкат версії кандидата підтверджено через HTTPS. 60 авторизованих читань за паралельності 10 пройшли без HTTP-помилок, p95 227 мс. |
 
-Перед перемиканням перевірити apex-запис і Proxy, отримати згоду власника на юридичні тексти, підтвердити постійного адміністратора, додати головний HTTPS origin у чинний WEB OAuth-клієнт і виконати порядок нижче. Канонічний Pages deployment перевірено як ціль відкату. Відкат маршруту на основному домені буде перевірено за потреби після погодженого перемикання. [Історія приймання](PUBLISH.md) · [Версії й резервна копія](DEPLOYMENT_STATE.md)
+Перед перемиканням отримати згоду власника на юридичні тексти, підтвердити постійного адміністратора, додати головний HTTPS origin у чинний WEB OAuth-клієнт і виконати порядок нижче. Канонічний Pages deployment перевірено як ціль відкату. Відкат маршруту на основному домені буде перевірено за потреби після погодженого перемикання. [Історія приймання](PUBLISH.md) · [Версії й резервна копія](DEPLOYMENT_STATE.md)
 
 ## Поточний сайт і перевірка відкату
 
 BRO ADS AI працює в Cloudflare Pages проєкті `broadsai-home`, гілка `main`. Канонічний успішний deployment — `218ca0b9-daf0-4005-8538-4bba53cd0f83`. Статус прив’язки `broadsai.pp.ua` — **active**. Список Worker Routes у зоні порожній. Для production Pages зафіксовано compatibility date `2026-09-25` та назви змінних `CF_ACCOUNT_ID`, `EMAIL_SEND_API_TOKEN`, `TURNSTILE_SECRET_KEY` і `TURNSTILE_SITE_KEY`. Значення в знімок не включено. [Канонічний deployment](https://218ca0b9.broadsai-home.pages.dev/) · [Поточний сайт](https://broadsai.pp.ua/)
 
-7 грудня 2026 року основний домен, Pages alias і канонічний deployment повернули HTTPS 200 зі сторінкою BRO ADS AI. Окремий HTTP-запит до основного домену повернув 301 на HTTPS. Публічний DNS показав сервери `raegan.ns.cloudflare.com` і `santino.ns.cloudflare.com`, адреси Cloudflare в A/AAAA та три MX Cloudflare Email Routing. API приватних DNS-записів повернув 403 для поточних дозволів. Перед переходом звірити в DNS Dashboard чинний apex-запис, його ціль і стан Proxy. Зберегти цю інформацію разом із знімком для відкату.
+7 грудня 2026 року основний домен, Pages alias і канонічний deployment повернули HTTPS 200 зі сторінкою BRO ADS AI. Окремий HTTP-запит до основного домену повернув 301 на HTTPS. Публічний DNS показав сервери `raegan.ns.cloudflare.com` і `santino.ns.cloudflare.com`, адреси Cloudflare в A/AAAA та три MX Cloudflare Email Routing. Власник підтвердив у панелі Cloudflare точний apex-запис `CNAME broadsai.pp.ua` → `broadsai-home.pages.dev`, `Proxied`, TTL `Auto`. Цей знімок є контрольним для перемикання й відкату.
 
 Принцип відкату — прибрати лише створений Worker Route. Чинна прив’язка Pages залишається активною протягом перемикання. Через це відкат не потребує зміни DNS і очікування TTL. Після видалення маршруту перевірити HTTPS 200 і заголовок BRO ADS AI на основному домені та доступність канонічного deployment. 7 грудня пряма перевірка чинного apex, Pages alias і канонічного deployment повторно підтвердила HTTPS 200 і заголовок `BRO ADS AI — Креативна рекламна студія`. Фактичне видалення маршруту на apex і час відкату залишаються предметом погодженого перемикання. [Пріоритет маршрутів Cloudflare](https://developers.cloudflare.com/workers/configuration/routing/routes/) · [Проксійований Pages-домен](https://developers.cloudflare.com/pages/configuration/custom-domains/)
 
