@@ -24,6 +24,8 @@ const legal = ["privacy", "terms"] as const;
 
 export function RecoveryFooter({ react, label, brand, helpLinks }: FooterProps) {
   const el = react.createElement;
+  const production = document.documentElement.dataset.ironRelease === "production";
+  const footerHelp = production ? helpLinks.filter(([, path]) => path !== "/privacy" && path !== "/terms") : helpLinks;
   return el("footer", { className: "site-footer" },
     el("div", { className: "max" },
       el("div", { className: "footer-layout" },
@@ -36,19 +38,22 @@ export function RecoveryFooter({ react, label, brand, helpLinks }: FooterProps) 
         )),
         el("nav", { "aria-label": label("legal") },
           el("h2", null, label("legal")),
-          ...legal.map((page) => el("a", { key: page, href: "/#" + page }, label(page))),
+          ...legal.map((page) => el("a", { key: page, href: (production ? "/" : "/#") + page },
+            label(production && page === "terms" ? "termsRelease" : page),
+          )),
         ),
       ),
       el("nav", { className: "functional-actions", "aria-label": label("helpCenter") },
-        ...helpLinks.map(([key, path]) => el("a", { key: path, className: "plain", href: path }, label(key))),
+        ...footerHelp.map(([key, path]) => el("a", { key: path, className: "plain", href: path }, label(key))),
       ),
-      el("div", { className: "footer-legal" },
+      !production && el("div", { className: "footer-legal" },
         ...legal.map((page) => el("section", { key: page, id: page },
           el("h2", null, label(page)), el("p", null, label(page + "Text")),
         )),
       ),
       el("div", { className: "footer-meta" },
-        el("span", null, "© ", new Date().getFullYear(), " IRON FORCE"), el("span", null, label("previewLabel")),
+        el("span", null, "© ", new Date().getFullYear(), " IRON FORCE"),
+        !production && el("span", null, label("previewLabel")),
       ),
     ),
   );

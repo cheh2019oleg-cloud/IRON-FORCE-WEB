@@ -42,14 +42,38 @@ const google = {
   ],
 } as const;
 
+const releaseCopy = {
+  uk: {
+    terms: "Захищайте пароль і активні сесії. Ведіть власні записи та публікуйте лише матеріали, якими маєте право ділитися. Вправи й підказки IRON AI допомагають організувати тренування і не замінюють медичної консультації.",
+    privacy: "За згодою спортсмена тренер кімнати бачить кількість і тривалість виконаних призначень. Згоду можна відкликати в кімнаті. Cloudflare Workers AI отримує дозволені варіанти добору вправ чи акценту звіту. Журнал тренувань і ідентифікатори акаунтів залишаються в IRON FORCE.",
+  },
+  en: {
+    terms: "Keep your password and active sessions secure. Log your own records and share only material you have permission to share. Exercises and IRON AI guidance help organize training and do not replace medical advice.",
+    privacy: "With the athlete’s consent, a room coach can see the number and duration of completed assignments. The athlete can withdraw consent in the room. Cloudflare Workers AI receives allowed exercise or report options. Training records and account identifiers stay within IRON FORCE.",
+  },
+  ru: {
+    terms: "Защищайте пароль и активные сеансы. Ведите собственные записи и публикуйте только материалы, которыми вы вправе делиться. Упражнения и подсказки IRON AI помогают организовать тренировки и не заменяют медицинскую консультацию.",
+    privacy: "С согласия спортсмена тренер комнаты видит количество и длительность выполненных заданий. Согласие можно отозвать в комнате. Cloudflare Workers AI получает допустимые варианты упражнений или акцентов отчёта. Журнал тренировок и идентификаторы аккаунтов остаются в IRON FORCE.",
+  },
+  "zh-Hant": {
+    terms: "請保護密碼和有效的登入工作階段。請記錄自己的資料，且只分享有權分享的內容。練習和 IRON AI 建議用於安排訓練，不能取代醫療諮詢。",
+    privacy: "經運動員同意後，房間教練可查看已完成指定課表的次數與時間。運動員可在房間內撤回同意。Cloudflare Workers AI 接收可選的動作或報告重點。訓練記錄及帳戶識別碼保留在 IRON FORCE。",
+  },
+} as const;
+
 export function InformationPage({ react, path, label, locale, openSupport }: InformationPageProps) {
   const el = react.createElement;
   const page = Object.hasOwn(pages, path) ? pages[path] : undefined;
   const disclosure = Object.hasOwn(google, locale) ? google[locale as keyof typeof google] : google.uk;
+  const production = document.documentElement.dataset.ironRelease === "production";
+  const release = Object.hasOwn(releaseCopy, locale) ? releaseCopy[locale as keyof typeof releaseCopy] : releaseCopy.uk;
+  const contact = "contact@broadsai.pp.ua";
 
   return el("article", { className: "max dashboard" },
     el("h1", null, label(page?.title ?? "pageMissing")),
-    ...((page?.paragraphs ?? []).map((key) => el("p", { className: "help-text", key }, label(key)))),
+    ...((page?.paragraphs ?? []).map((key) =>
+      el("p", { className: "help-text", key }, production && key === "termsPublic" ? release.terms : label(key)),
+    )),
     path === "/privacy" && el("section", { "aria-labelledby": "google-data-heading" },
       el("h2", { id: "google-data-heading" }, disclosure[0]),
       ...disclosure.slice(1).map((paragraph) => el("p", { className: "help-text", key: paragraph }, paragraph)),
@@ -57,6 +81,9 @@ export function InformationPage({ react, path, label, locale, openSupport }: Inf
         el("a", { href: "https://developers.google.com/terms/api-services-user-data-policy" }, "Google API Services User Data Policy"),
       ),
     ),
+    production && path === "/privacy" && el("p", { className: "help-text" }, release.privacy),
+    production && ["/privacy", "/terms", "/help"].includes(path) &&
+      el("p", null, el("a", { href: "mailto:" + contact }, contact)),
     page
       ? el("button", { className: "button primary", onClick: openSupport }, label("support"))
       : el("a", { className: "button secondary", href: "/" }, label("home")),

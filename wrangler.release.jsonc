@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // The approved cutover adds the apex route separately. This file has no routes.
+  "name": "iron-force-web-acceptance",
+  "account_id": "a893d21416c61165b73e305deea1f371",
+  "main": "./server/worker.mjs",
+  "compatibility_date": "2026-12-05",
+  "preview_urls": false,
+  "assets": {
+    "directory": "./.release/public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "iron-force-web-acceptance",
+    "database_id": "321390fe-38a7-4b0e-b705-642550ca7868"
+  }],
+  "services": [
+    { "binding": "IRON_MAIL", "service": "iron-force-mail-acceptance" },
+    { "binding": "IRON_GOOGLE", "service": "iron-force-identity-acceptance" }
+  ],
+  "ai": { "binding": "AI" },
+  "vars": {
+    "IRON_PUBLIC_ORIGIN": "https://broadsai.pp.ua",
+    "IRON_REQUIRE_VERIFIED_EMAIL": "1",
+    "IRON_AI_DAILY_LIMIT": "100"
+  }
+}
