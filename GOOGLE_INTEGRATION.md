@@ -59,3 +59,9 @@
 Після переходу в **In production** повторіть offline-згоду власника скриньки через той самий OAuth-клієнт. Збережіть новоотриманий refresh token у `GMAIL_REFRESH_TOKEN`, а потім окремо перевірте авторизацію Worker та обидві транзакційні доставки. Коли refresh token відхилено, хмарний Worker має позначати пошту недоступною. Застосунок перевіряє цей стан через `/api/v1/ready`; перевірка доставки виконується окремим тестом. [OAuth state overview](https://developers.google.com/identity/protocols/oauth2/production-readiness/overview) · [Строк дії токенів](https://developers.google.com/identity/protocols/oauth2#expiration)
 
 Пакет для перевірки OAuth Branding і `gmail.send` зібрано в [GOOGLE_OAUTH_VERIFICATION.md](GOOGLE_OAUTH_VERIFICATION.md). Докази й відкриті перевірки поштової доставки зібрано в [MAIL_DELIVERABILITY.md](MAIL_DELIVERABILITY.md).
+
+## Приймання Google 7 грудня 2026
+
+У чинному проєкті **IRON FORCE** створено окремий клієнт **IRON FORCE WEB Acceptance** типу Web application. Для браузера дозволено точний origin `https://iron-force-web-acceptance.cheh2021-oleg.workers.dev`. Однаковий публічний Client ID встановлено у WEB і приватному Identity Worker. Значення client secret із цього клієнта для Google Identity Services не використовувалося. [Клієнти IRON FORCE](https://console.cloud.google.com/auth/clients?project=gen-lang-client-0257272526)
+
+Авторизований користувач прив’язав Google у налаштуваннях підтвердженого акаунта. Google показав згоду на ім’я, фотографію профілю та електронну адресу. Після виходу повторний вхід через Google відкрив той самий профіль. Поштовий `gmail.send` підтверджено окремо службовою скринькою. [Приймання Gmail](MAIL_DELIVERABILITY.md#приймання-ізольованого-кандидата-7-грудня-2026)
