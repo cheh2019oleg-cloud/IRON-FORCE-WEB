@@ -1,0 +1,300 @@
+openapi: 3.1.0
+info:
+  title: IRON FORCE JUNIOR
+  version: 0.6.0-junior-preview
+  description: >-
+    Спільний для WEB і Android контракт ізольованого випробування. Маршрути JUNIOR потребують міграції 0024 та прапорів IRON_AGE_POLICY, IRON_REQUIRE_VERIFIED_EMAIL і IRON_JUNIOR. Чинний Android Sync V2 і 84 шляхи базового V6 не змінюються. Синхронізація та кешування дитячих записів на клієнті не дозволені.
+servers:
+  - url: http://localhost:3000/api/v1
+security:
+  - cookieSession: []
+  - androidBearer: []
+paths:
+  /junior/policy:
+    get:
+      summary: Стан JUNIOR, серверна вікова перевірка й версія згоди
+      security: []
+      responses:
+        '200':
+          description: Політика
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, ageRequired, consentVersion, selfRegistrationAge]
+                properties:
+                  enabled: {type: boolean}
+                  ageRequired: {type: boolean}
+                  consentVersion: {type: string}
+                  selfRegistrationAge: {const: 12}
+  /junior/invitations:
+    get:
+      summary: Очікувані запрошення законного представника
+      responses:
+        '200':
+          description: Поточні запрошення
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitations]
+                properties:
+                  invitations:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, team, expiresAt, state]
+                      properties:
+                        id: {$ref: '#/components/schemas/ID'}
+                        team: {type: string}
+                        expiresAt: {type: integer}
+                        state: {enum: [invited, review, verified]}
+        '401': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Тренер запрошує підтверджений акаунт представника до власної команди
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roomId, guardianId]
+              properties:
+                roomId: {$ref: '#/components/schemas/ID'}
+                guardianId: {$ref: '#/components/schemas/ID'}
+      responses:
+        '201':
+          description: Запрошення дійсне сім днів
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, expiresAt]
+                properties:
+                  id: {$ref: '#/components/schemas/ID'}
+                  expiresAt: {type: integer}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /junior/invitations/{id}:
+    parameters: [{$ref: '#/components/parameters/ID'}]
+    delete:
+      summary: Представник відкликає згоду або закриває запрошення
+      responses:
+        '200': {$ref: '#/components/responses/Ok'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /junior/invitations/{id}/consent:
+    parameters: [{$ref: '#/components/parameters/ID'}]
+    post:
+      summary: Представник подає згоду на окрему перевірку
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [consent, consentVersion, jurisdiction]
+              properties:
+                consent: {const: true}
+                consentVersion: {type: string}
+                jurisdiction: {type: string, pattern: '^[A-Z]{2}$'}
+      responses:
+        '200': {$ref: '#/components/responses/Ok'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /junior/reviews:
+    get:
+      summary: Черга погодження для власника з активною TOTP-сесією
+      security: [{cookieSession: []}]
+      responses:
+        '200':
+          description: Подані згоди
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reviews]
+                properties:
+                  reviews:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, team, guardianId, coachId, jurisdiction, consentAt]
+                      properties:
+                        id: {$ref: '#/components/schemas/ID'}
+                        team: {type: string}
+                        guardianId: {$ref: '#/components/schemas/ID'}
+                        coachId: {$ref: '#/components/schemas/ID'}
+                        jurisdiction: {type: string}
+                        consentAt: {type: integer}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /junior/invitations/{id}/approve:
+    parameters: [{$ref: '#/components/parameters/ID'}]
+    post:
+      summary: Оператор із TOTP фіксує результат зовнішньої перевірки повноважень та юрисдикції
+      security: [{cookieSession: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [guardianAndCoachVerified]
+              properties:
+                guardianAndCoachVerified: {const: true}
+      responses:
+        '200': {$ref: '#/components/responses/Ok'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /junior/invitations/{id}/profile:
+    parameters: [{$ref: '#/components/parameters/ID'}]
+    post:
+      summary: Представник створює закритий профіль до 12 років за погодженим запрошенням
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nickname, birthDate]
+              properties:
+                nickname: {type: string, minLength: 1, maxLength: 40}
+                birthDate: {type: string, format: date, description: Точна дата не зберігається}
+      responses:
+        '201':
+          description: Профіль не є акаунтом для самостійного входу
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, ageBand]
+                properties:
+                  id: {$ref: '#/components/schemas/ID'}
+                  ageBand: {$ref: '#/components/schemas/AgeBand'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /junior/profiles:
+    get:
+      summary: Доступні за згодою закриті профілі представника або тренера
+      responses:
+        '200':
+          description: Профілі
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profiles]
+                properties:
+                  profiles:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, nickname, ageBand, team, viewer]
+                      properties:
+                        id: {$ref: '#/components/schemas/ID'}
+                        nickname: {type: string}
+                        ageBand: {$ref: '#/components/schemas/AgeBand'}
+                        team: {type: string}
+                        viewer: {enum: [guardian, coach]}
+        '401': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /junior/profiles/{id}/activity:
+    parameters: [{$ref: '#/components/parameters/ID'}]
+    get:
+      summary: Журнал до 100 останніх відміток для представника й тренера
+      responses:
+        '200':
+          description: Записи активності
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items: {$ref: '#/components/schemas/Entry'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Тренер відмічає активність із дозволених для вікової групи
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Entry'}
+      responses:
+        '201': {$ref: '#/components/responses/Ok'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /junior/profiles/{id}/coach-support:
+    parameters: [{$ref: '#/components/parameters/ID'}]
+    get:
+      summary: Детермінований підсумок для тренера команди без хмарної моделі, навантажень і дієт
+      responses:
+        '200':
+          description: Дозволені категорії та кількість останніх відміток
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [engine, ageBand, permittedActivities, observations, counts]
+                properties:
+                  engine: {const: rules}
+                  ageBand: {$ref: '#/components/schemas/AgeBand'}
+                  permittedActivities:
+                    type: array
+                    items: {$ref: '#/components/schemas/Activity'}
+                  observations:
+                    type: array
+                    items: {enum: [participation, balance, coordination, controlled-movement]}
+                  counts:
+                    type: object
+                    additionalProperties: {type: integer, minimum: 0}
+        '401': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    cookieSession: {type: apiKey, in: cookie, name: iron_session}
+    androidBearer: {type: http, scheme: bearer}
+  parameters:
+    ID: {name: id, in: path, required: true, schema: {$ref: '#/components/schemas/ID'}}
+  schemas:
+    ID: {type: string, format: uuid}
+    AgeBand: {enum: [under6, '6-8', '9-11']}
+    Activity: {enum: [active-play, coordination, movement-skills, bodyweight-basics]}
+    Entry:
+      type: object
+      required: [activity, day]
+      properties:
+        activity: {$ref: '#/components/schemas/Activity'}
+        day: {type: string, format: date}
+  responses:
+    Ok:
+      description: Дію виконано
+      content:
+        application/json:
+          schema: {type: object, required: [ok], properties: {ok: {const: true}}}
+    Error:
+      description: Помилка доступу, конфігурації або стану
+      content:
+        application/json:
+          schema: {type: object, required: [error], properties: {error: {type: string}}}

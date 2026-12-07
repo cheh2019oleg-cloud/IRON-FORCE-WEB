@@ -28,6 +28,13 @@ register=p['/register']['post']
 register['summary']='Створити акаунт; staging вимагає підтвердження пошти до входу'
 register['responses']['201']['content']['application/json']['schema']['properties']['verificationRequired']={'const':True}
 register['responses']['503']=response(e,'Поштовий канал недоступний')
+register['description']='У середовищі з IRON_AGE_POLICY=1 сервер вимагає birthDate. Юрисдикцію оцінює сервер для неповнолітніх. Для приймального JUNIOR див. junior.openapi.yaml.'
+register['requestBody']['content']['application/json']['schema']['properties'].update(
+    birthDate=string(format='date',description='Обов’язкова з IRON_AGE_POLICY=1. Використовується для рішення про доступ і не записується до профілю.'),
+    jurisdiction=string(pattern='^[A-Z]{2}$',description='Країна проживання за ISO 3166-1 alpha-2. Потрібна для самостійної реєстрації неповнолітнього.'),
+)
+register['responses']['400']['description']='Некоректний запит або age_required'
+register['responses']['403']['description']='junior_invitation_required, guardian_consent_required, adult_coach_required або відмова за правилами авторизації'
 for kind in ['verify','reset']:
  op(f'/auth/email/{kind}/request','post',f'Поставити запит листа {kind} у чергу','202',ok,obj({'email':string(format='email')}),[],[400,403,503])
  fields={'token':string(pattern='^[a-f0-9]{64}$')}
@@ -170,6 +177,17 @@ p['/community/people']['get']['responses']['400'] = response(e, 'Некорек�
 
 p['/nutrition']['get']['parameters'] = [{'name':'day','in':'query','schema':date}]
 p['/community/people']['get']['parameters'] = [{'name':'q','in':'query','required':True,'schema':string(minLength=2,maxLength=80)}]
+p['/workouts']['get']['summary'] = 'Останні 100 власних тренувань і загальний підсумок'
+workouts_schema = p['/workouts']['get']['responses']['200']['content']['application/json']['schema']
+workouts_schema['properties']['summary'] = {
+    'description': 'Загальний підсумок усіх власних тренувань. Старі версії Worker можуть його не повертати.',
+    **obj({'sessions': count, 'minutes': count}),
+}
+p['/training/guidance']['post']['description'] = (
+    'Спортсмен може запитати звіт за ID власного призначення. Без ID Worker повертає звіт за найновішим актуальним призначенням від тренера, '
+    'якщо спортсмен досі в його кімнаті й тренер має доступ. За відсутності такого призначення Worker повертає рекомендації для самостійного тренування. '
+    'Тренер може отримати звіт за ID призначення у своїй кімнаті за чинною згодою спортсмена. До звіту тренера входять дані, створені від моменту надання поточної згоди.'
+)
 p['/sync/pull']['get']['parameters'].append({'name':'include','in':'query','schema':string(enum=['extended','community'])})
 for path in p:
  if path.startswith('/admin/'):

@@ -1,4 +1,5 @@
 import { accountMailLocale, accountMailMessage } from "./mail/account-message.mjs";
+import { juniorRoute, registrationAgeError } from "./junior.mjs";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -1724,7 +1725,7 @@ async function webLogin(db, account, authorizedHash, tokenHash, url, status) {
   return json2({ account: account }, status, { "Set-Cookie": sessionCookie(newToken, maxAge, url) });
 }
 var worker_default = {
-  async fetch(request, { DB, IRON_ADMIN_USER_ID, IRON_ADMIN_TOTP_SECRET, IRON_AI_LOCAL_KEY, IRON_MODEL, AI, IRON_AI_DAILY_LIMIT, IRON_REQUIRE_VERIFIED_EMAIL, IRON_MAIL_API_KEY, IRON_MAIL_FROM, IRON_PUBLIC_ORIGIN, IRON_MAIL, IRON_GOOGLE, GOOGLE_WEB_CLIENT_ID, IRON_GEMINI, IRON_AI_GEMINI_TRIAL, IRON_AI_GEMINI_DAILY_LIMIT }, execution) {
+  async fetch(request, { DB, IRON_ADMIN_USER_ID, IRON_ADMIN_TOTP_SECRET, IRON_AI_LOCAL_KEY, IRON_MODEL, AI, IRON_AI_DAILY_LIMIT, IRON_REQUIRE_VERIFIED_EMAIL, IRON_MAIL_API_KEY, IRON_MAIL_FROM, IRON_PUBLIC_ORIGIN, IRON_MAIL, IRON_GOOGLE, GOOGLE_WEB_CLIENT_ID, IRON_GEMINI, IRON_AI_GEMINI_TRIAL, IRON_AI_GEMINI_DAILY_LIMIT, IRON_AGE_POLICY, IRON_TEEN_AGE_RULES, IRON_JUNIOR }, execution) {
     try {
       const url = new URL(request.url);
       const path = url.pathname;
@@ -1782,6 +1783,8 @@ var worker_default = {
       __name(body, "body");
       const mail = { key: IRON_MAIL_API_KEY, sender: IRON_MAIL_FROM, origin: IRON_PUBLIC_ORIGIN, transport: IRON_MAIL };
       const requireVerified = IRON_REQUIRE_VERIFIED_EMAIL === "1";
+      const requireAge = IRON_AGE_POLICY === "1";
+      const juniorEnabled = IRON_JUNIOR === "1" && requireAge && requireVerified;
       if (method === "GET" && path === "/api/v1/ready") {
         try {
           await DB.batch([
@@ -1794,7 +1797,8 @@ var worker_default = {
             ...googleWebConfigured ? [
               DB.prepare("SELECT 1 FROM google_identities LIMIT 1"),
               DB.prepare("SELECT 1 FROM google_challenges LIMIT 1")
-            ] : []
+            ] : [],
+            ...juniorEnabled ? [DB.prepare("SELECT 1 FROM junior_invitations LIMIT 1"), DB.prepare("SELECT 1 FROM junior_profiles LIMIT 1"), DB.prepare("SELECT 1 FROM junior_activity LIMIT 1")] : []
           ]);
         } catch {
           return json2({ status: "database_unavailable" }, 503);
@@ -1811,10 +1815,15 @@ var worker_default = {
       if (method === "POST" && (path === "/api/v1/register" || path === "/api/v1/login" || nativeCredentials)) {
         if (authorization) return fail2("origin", 403);
         const input = await body();
+        const now = Date.now();
+        const register = path.endsWith("/register");
+        if (register) {
+          const ageError = registrationAgeError(input, requireAge, requireVerified ? IRON_TEEN_AGE_RULES : undefined, now);
+          if (ageError) return fail2(ageError, ageError === "age_required" ? 400 : 403);
+        }
         const email = field(input, "email").trim().toLowerCase();
         const password = field(input, "password");
         if (!validEmail(email) || !validPassword(password)) return fail2("invalid", 400);
-        const now = Date.now();
         const windowMs = 15 * 60 * 1e3;
         const bucket = await digest((path.endsWith("/register") ? "/api/v1/register" : "/api/v1/login") + ":" + email);
         const [budget] = await DB.batch([
@@ -1828,7 +1837,6 @@ var worker_default = {
         }
         let account2;
         let authorizedHash;
-        const register = path.endsWith("/register");
         if (register) {
           const name = field(input, "name").trim();
           const role = field(input, "role");
@@ -1937,7 +1945,9 @@ var worker_default = {
       if (path === "/api/v1/auth/devices" || path.startsWith("/api/v1/auth/devices/")) {
         return account ? await mobileDevices(DB, account, path, method) : fail2("unauthorized", 401);
       }
-      const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: AI, cloudAIDailyLimit: IRON_AI_DAILY_LIMIT, geminiTrial: IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT };
+      const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: AI, cloudAIDailyLimit: IRON_AI_DAILY_LIMIT, geminiTrial: !requireAge && IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT };
+      const juniorResponse = await juniorRoute(context, { enabled: juniorEnabled, required: requireAge });
+      if (juniorResponse) return juniorResponse;
       const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await level(context) ?? await training(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await community(context, url) ?? await admin(context);
       if (moduleResponse) return moduleResponse;
       if (path === "/api/v1/me" && method === "GET") return json2({ account: account || null });

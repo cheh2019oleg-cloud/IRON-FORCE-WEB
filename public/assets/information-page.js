@@ -1,3 +1,4 @@
+import { JuniorLegalNotice } from "./junior.js";
 const pages = {
     "/help": { title: "helpCenter", paragraphs: ["helpUsage", "helpSupport"] },
     "/privacy": { title: "privacy", paragraphs: ["privacyPublic", "privacyControl"] },
@@ -56,7 +57,7 @@ export function InformationPage({ react, path, label, locale, openSupport }) {
     const release = Object.hasOwn(releaseCopy, locale) ? releaseCopy[locale] : releaseCopy.uk;
     const contact = "contact@broadsai.pp.ua";
     return el("article", { className: "max dashboard" }, el("h1", null, label(page?.title ?? "pageMissing")), ...((page?.paragraphs ?? []).map((key) => el("p", { className: "help-text", key }, production && key === "termsPublic" ? release.terms : label(key)))), path === "/privacy" && el("section", { "aria-labelledby": "google-data-heading" }, el("h2", { id: "google-data-heading" }, disclosure[0]), ...disclosure.slice(1).map((paragraph) => el("p", { className: "help-text", key: paragraph }, paragraph)), el("p", { className: "help-text" }, el("a", { href: "https://developers.google.com/terms/api-services-user-data-policy" }, "Google API Services User Data Policy"))), production && path === "/privacy" && el("p", { className: "help-text" }, release.privacy), production && ["/privacy", "/terms", "/help"].includes(path) &&
-        el("p", null, el("a", { href: "mailto:" + contact }, contact)), page
+        el("p", null, el("a", { href: "mailto:" + contact }, contact)), el(JuniorLegalNotice, { react, path, locale }), page
         ? el("button", { className: "button primary", onClick: openSupport }, label("support"))
         : el("a", { className: "button secondary", href: "/" }, label("home")));
 }

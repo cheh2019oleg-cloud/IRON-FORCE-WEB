@@ -1,7 +1,7 @@
-import type { createElement } from "react";
+import { JuniorLegalNotice, type JuniorReact } from "./junior.js";
 
 interface InformationPageProps {
-  react: { createElement: typeof createElement };
+  react: JuniorReact;
   path: string;
   label: (key: string) => string;
   locale: string;
@@ -84,6 +84,7 @@ export function InformationPage({ react, path, label, locale, openSupport }: Inf
     production && path === "/privacy" && el("p", { className: "help-text" }, release.privacy),
     production && ["/privacy", "/terms", "/help"].includes(path) &&
       el("p", null, el("a", { href: "mailto:" + contact }, contact)),
+    el(JuniorLegalNotice, { react, path, locale }),
     page
       ? el("button", { className: "button primary", onClick: openSupport }, label("support"))
       : el("a", { className: "button secondary", href: "/" }, label("home")),
