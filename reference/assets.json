@@ -27,7 +27,7 @@
     "assets/hero.js": "f7a3aae2d7ac7b49a62aec033b5536744c0a45bdb0ba4287a67ca955e5efa596",
     "assets/index-7jzhDusm.css": "f48da66b78c4f95b5eca9d5e3c64d04b3c478eb8e3fe884c14c2312c6d437547",
     "assets/index-pylL1wjB.js": "1fb476037a1f1ca6f1a48c997a2f642d62dbc86bdd14403ef70f247439b387e6",
-    "assets/information-page.js": "478116bc2b0f08291004e46913d99c4a8f4306666368b9a7bc5c14ed7e28daaf",
+    "assets/information-page.js": "78bd1b941ef8ccd09c25297f7bda7bd7b4d8bc29e004b3f6507e002a2a3a8ab3",
     "assets/junior.js": "c7c5af0b7b74face9e499fe9f1aaedc74294523e58a5c0936f0e6784f8711df9",
     "assets/locale.js": "8f72b70d21afbf7a7963f812db8d60df85ea9b569ed91d25581eef56a47a7c2a",
     "assets/manrope-cyrillic-400-normal-BMzJvInZ.woff2": "5a987d1484070f1ea54de7c10ebfa4057a18e379361dbe5fd5c4fa4c2d95ef39",
@@ -84,12 +84,12 @@
     "hero.webp": "bc8e1cc7f8d73fa97bd94438d8cb1e323efde825be6bd6e33bc7ed1e9bf1c7e6",
     "icon-192.png": "f2ad433ff6d583833527667173192a613f31a6c7370f1a319f7e213d3cb584c9",
     "icon-512.png": "8ed8b769a167b33193a73cc4160dae3073d3ff47eacb22c721e4aca3197086e5",
-    "index.html": "41081faf8df7f01ebf41f79790e2dc2947c670b85b3184b32ff1012769de0c90",
-    "manifest.webmanifest": "ef0b30a0b77507be78d33ba4637d690c4023e5f045ff1b1141bee5ee16e80fff",
+    "index.html": "2a1c6e8f8e223b4a85acea60bf392885b25a4891ff102c1168837cb732ea5738",
+    "manifest.webmanifest": "e1f8ad494e2aa34c0aa4ceca5e575f88c9e1bb468ca06042d2e52ad2c3cafdb7",
     "mark.svg": "8628f8ac66fe0d5929303eaebfc48b2824bf942c98f502f0285f18fb3fb1495c",
-    "robots.txt": "a8f31103361fca68bef71fc69cff844b7c23bd3d64d2b872d74690cbda656bfc",
-    "service-worker.js": "01d645d7519f2b426904b5c40ef43db76aa9ce5df1e79d8cc30ed80ac26e5823",
-    "sitemap.xml": "6b5ed26899009309c9c94a4061399efd3297f82db1daa0a6ee7e3e643b4c24ea"
+    "robots.txt": "c3d7261dac0d8aeecf6e107adc1190cc958698029a899d33252b011ae0d9fa38",
+    "service-worker.js": "45a0274f96a62abb4efd4643f7cc0109243fcc70db1a549d319e65797087cca2",
+    "sitemap.xml": "9cbe1f4e1c956dd5e6cd351b74153f0122d8eb4006dd990b04dc678076f2afba"
   },
   "unavailable": {
     "/assets/anatomy-model-DvIdvPUT.js.map": "404",

@@ -4,16 +4,14 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 const source = new URL("../public/", import.meta.url);
 const target = new URL("../.release/public/", import.meta.url);
 const endpoint = "https://broadsai.pp.ua";
-const previewMeta = '<meta name="robots" content="noindex,nofollow">';
 const template = await readFile(new URL("index.html", source), "utf8");
-assert.ok(template.includes(previewMeta), "The preview asset must explicitly disallow indexing");
 
 // Rebuild only this generated directory. The tracked preview assets are untouched.
 await rm(target, { recursive: true, force: true });
 await mkdir(target, { recursive: true });
 await cp(source, target, { recursive: true });
 await writeFile(new URL("index.html", target),
-  template.replace(previewMeta, "").replace("<html ", '<html data-iron-release="production" '),
+  template.replace("<html ", '<html data-iron-release="production" '),
 );
 await writeFile(new URL("robots.txt", target), [
   "User-agent: *",
@@ -27,6 +25,15 @@ await writeFile(new URL("_headers", target), [
   "  X-Content-Type-Options: nosniff",
   "  X-Frame-Options: DENY",
   "  Referrer-Policy: strict-origin-when-cross-origin",
+  "",
+  "/dashboard",
+  "  X-Robots-Tag: noindex, nofollow",
+  "",
+  "/dashboard/*",
+  "  X-Robots-Tag: noindex, nofollow",
+  "",
+  "/api/*",
+  "  X-Robots-Tag: noindex, nofollow",
   "",
 ].join("\n"));
 const pages = ["/", "/privacy", "/terms", "/help", "/community-rules"];

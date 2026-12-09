@@ -3,6 +3,7 @@
   "name": "IRON FORCE",
   "short_name": "IRON FORCE",
   "lang": "uk",
+  "description": "Спортивна платформа для тренувань, харчування, аналітики та спільноти",
   "start_url": "/",
   "display": "standalone",
   "theme_color": "#0b0d0f",

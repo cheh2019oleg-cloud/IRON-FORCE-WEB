@@ -1,3 +1,45 @@
-<!doctype html><html lang="uk" translate="no"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0d0f"><meta name="description" content="IRON FORCE — спортивна платформа для атлетів і тренерів."><link rel="manifest" href="/manifest.webmanifest"><link rel="preload" as="image" href="/hero.webp"><link rel="icon" href="/mark.svg"><title>IRON FORCE — SPORT. ECO. FUTURE.</title>  <script type="module" crossorigin src="/assets/index-pylL1wjB.js"></script>
+<!doctype html><html lang="uk" translate="no">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b0d0f">
+  <meta name="description" content="IRON FORCE — спортивна платформа для атлетів і тренерів: тренування, харчування, аналітика, кімнати та спільнота.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://broadsai.pp.ua/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:site_name" content="IRON FORCE">
+  <meta property="og:title" content="IRON FORCE — SPORT. ECO. FUTURE.">
+  <meta property="og:description" content="Спортивна платформа для атлетів і тренерів: тренування, харчування, аналітика, кімнати та спільнота.">
+  <meta property="og:url" content="https://broadsai.pp.ua/">
+  <meta property="og:image" content="https://broadsai.pp.ua/hero.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="IRON FORCE — SPORT. ECO. FUTURE.">
+  <meta name="twitter:description" content="Спортивна платформа для атлетів і тренерів.">
+  <meta name="twitter:image" content="https://broadsai.pp.ua/hero.webp">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="preload" as="image" href="/hero.webp">
+  <link rel="icon" href="/mark.svg">
+  <title>IRON FORCE — SPORT. ECO. FUTURE.</title>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"IRON FORCE","description":"Спортивна платформа для атлетів і тренерів","applicationCategory":"HealthApplication","operatingSystem":"Web","url":"https://broadsai.pp.ua/"}</script>
+  <script>
+    (() => {
+      const publicPaths = ["/", "/privacy", "/terms", "/help", "/community-rules"];
+      const path = location.pathname;
+      const publicPage = publicPaths.includes(path);
+      if (!publicPage) {
+        const robots = document.querySelector('meta[name="robots"]');
+        if (robots) robots.setAttribute("content", "noindex,nofollow");
+        document.querySelector('link[rel="canonical"]')?.remove();
+      } else {
+        document.querySelector('link[rel="canonical"]')?.setAttribute("href", "https://broadsai.pp.ua" + (path === "/" ? "/" : path));
+        const ogUrl = document.querySelector('meta[property="og:url"]');
+        if (ogUrl) ogUrl.setAttribute("content", "https://broadsai.pp.ua" + (path === "/" ? "/" : path));
+      }
+    })();
+  </script>
+  <script type="module" crossorigin src="/assets/index-pylL1wjB.js"></script>
   <link rel="stylesheet" crossorigin href="/assets/index-7jzhDusm.css">
-<meta name="robots" content="noindex,nofollow"></head><body><div id="root"></div></body></html>
+</head>
+<body><div id="root"></div></body>
+</html>
