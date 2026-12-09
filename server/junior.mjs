@@ -20,7 +20,7 @@ const observations = {
 };
 
 function json(value, status = 200) {
-  return Response.json(value, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  return Response.json(value, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow" } });
 }
 
 function error(code, status) {

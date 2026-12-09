@@ -13,7 +13,8 @@
     "test:hero": "node tools/check-hero.mjs",
     "test:google-web": "node tools/check-google-web.mjs",
     "test:mail": "node --test tools/account-mail.test.mjs",
-    "test:information": "node tools/check-information-pages.mjs"
+    "test:information": "node tools/check-information-pages.mjs",
+    "test:metadata": "node tools/check-public-metadata.mjs"
   },
   "devDependencies": {
     "@types/react": "19.3.3",

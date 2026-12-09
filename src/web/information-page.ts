@@ -44,20 +44,20 @@ const google = {
 
 const releaseCopy = {
   uk: {
-    terms: "Захищайте пароль і активні сесії. Ведіть власні записи та публікуйте лише матеріали, якими маєте право ділитися. Вправи й підказки IRON AI допомагають організувати тренування і не замінюють медичної консультації.",
-    privacy: "За згодою спортсмена тренер кімнати бачить кількість і тривалість виконаних призначень. Згоду можна відкликати в кімнаті. Cloudflare Workers AI отримує дозволені варіанти добору вправ чи акценту звіту. Журнал тренувань і ідентифікатори акаунтів залишаються в IRON FORCE.",
+    terms: "Використовуючи IRON FORCE, захищайте пароль і активні сесії, ведіть власні записи та публікуйте лише матеріали, якими маєте право ділитися. Вправи, аналітика й підказки IRON AI мають інформативний характер і не замінюють медичну консультацію, діагностику чи нагляд лікаря або кваліфікованого тренера. Навантаження обирайте відповідно до стану здоров’я. Нелегальні, образливі, небезпечні матеріали та порушення прав інших користувачів заборонені.",
+    privacy: "IRON FORCE обробляє дані акаунта, сесій, тренувань, харчування, звичок, спільноти та звернень службі підтримки для входу, роботи функцій і захисту сервісу. За згодою тренер бачить допустимі підсумки призначень; згоду можна відкликати в кімнаті. Дані можна експортувати або видалити в налаштуваннях. Технічні резервні копії мають окремий строк зберігання. Контакт підтримки: contact@broadsai.pp.ua.",
   },
   en: {
-    terms: "Keep your password and active sessions secure. Log your own records and share only material you have permission to share. Exercises and IRON AI guidance help organize training and do not replace medical advice.",
-    privacy: "With the athlete’s consent, a room coach can see the number and duration of completed assignments. The athlete can withdraw consent in the room. Cloudflare Workers AI receives allowed exercise or report options. Training records and account identifiers stay within IRON FORCE.",
+    terms: "By using IRON FORCE, protect your password and active sessions, log only your own records, and share only material you are permitted to share. Exercises, analytics and IRON AI guidance are informational and do not replace medical advice, diagnosis or supervision by a doctor or qualified coach. Choose training according to your health. Illegal, abusive, dangerous content and violations of other users’ rights are prohibited.",
+    privacy: "IRON FORCE processes account, session, workout, nutrition, habit, community and support-request data for sign-in, service features and security. With consent, a coach may see permitted assignment summaries, and consent may be withdrawn in the room. You can export or delete your data in settings. Operator backups have separate retention periods. Support: contact@broadsai.pp.ua.",
   },
   ru: {
-    terms: "Защищайте пароль и активные сеансы. Ведите собственные записи и публикуйте только материалы, которыми вы вправе делиться. Упражнения и подсказки IRON AI помогают организовать тренировки и не заменяют медицинскую консультацию.",
-    privacy: "С согласия спортсмена тренер комнаты видит количество и длительность выполненных заданий. Согласие можно отозвать в комнате. Cloudflare Workers AI получает допустимые варианты упражнений или акцентов отчёта. Журнал тренировок и идентификаторы аккаунтов остаются в IRON FORCE.",
+    terms: "Используя IRON FORCE, защищайте пароль и активные сеансы, ведите собственные записи и публикуйте только материалы, которыми вправе делиться. Упражнения, аналитика и подсказки IRON AI имеют справочный характер и не заменяют медицинскую консультацию, диагностику или сопровождение врача или квалифицированного тренера. Выбирайте нагрузку по состоянию здоровья. Нелегальные, оскорбительные, опасные материалы и нарушение прав других пользователей запрещены.",
+    privacy: "IRON FORCE обрабатывает данные аккаунта, сеансов, тренировок, питания, привычек, сообщества и обращений в поддержку для входа, работы функций и защиты сервиса. С согласия тренер может видеть разрешённые итоги заданий; согласие можно отозвать в комнате. Данные можно экспортировать или удалить в настройках. Резервные копии оператора имеют отдельный срок хранения. Поддержка: contact@broadsai.pp.ua.",
   },
   "zh-Hant": {
-    terms: "請保護密碼和有效的登入工作階段。請記錄自己的資料，且只分享有權分享的內容。練習和 IRON AI 建議用於安排訓練，不能取代醫療諮詢。",
-    privacy: "經運動員同意後，房間教練可查看已完成指定課表的次數與時間。運動員可在房間內撤回同意。Cloudflare Workers AI 接收可選的動作或報告重點。訓練記錄及帳戶識別碼保留在 IRON FORCE。",
+    terms: "使用 IRON FORCE 時，請保護密碼及有效登入工作階段，只記錄自己的資料並分享有權分享的內容。練習、分析及 IRON AI 建議僅供參考，不能取代醫療諮詢、診斷或醫師／合格教練的督導。請依健康狀況選擇負荷。禁止非法、辱罵、危險內容及侵犯其他使用者權益的行為。",
+    privacy: "IRON FORCE 處理帳戶、工作階段、訓練、飲食、習慣、社群及支援請求資料，以提供登入、服務功能及安全防護。經運動員同意，教練可查看允許的課表摘要，並可在房間內撤回同意。你可在設定中匯出或刪除資料；營運者備份另有保存期限。支援：contact@broadsai.pp.ua。",
   },
 } as const;
 

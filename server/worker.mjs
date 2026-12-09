@@ -6,7 +6,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 // ../../iron-force/server/http.ts
 var json = /* @__PURE__ */ __name((body, status = 200, headers = {}) => Response.json(body, {
   status,
-  headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...headers }
+  headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow", ...headers }
 }), "json");
 var fail = /* @__PURE__ */ __name((error, status) => json({ error }, status), "fail");
 var text = /* @__PURE__ */ __name((value) => typeof value === "string" ? value.trim() : "", "text");
@@ -1709,7 +1709,7 @@ __name(admin, "admin");
 // ../../iron-force/worker.ts
 var json2 = /* @__PURE__ */ __name((body, status = 200, headers = {}) => Response.json(body, {
   status,
-  headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...headers }
+  headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow", ...headers }
 }), "json");
 var fail2 = /* @__PURE__ */ __name((error, status) => json2({ error }, status), "fail");
 var sessionCookie = /* @__PURE__ */ __name((token, duration, url) => `iron_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${duration}${["localhost", "127.0.0.1"].includes(url.hostname) && url.protocol === "http:" ? "" : "; Secure"}`, "sessionCookie");
