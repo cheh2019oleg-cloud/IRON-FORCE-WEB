@@ -163,6 +163,28 @@ print(json.dumps(statements))
   const first = await api("sync/push", 200, { bearer: mobile.value.accessToken, data: operation });
   const retry = await api("sync/push", 200, { bearer: mobile.value.accessToken, data: operation });
   assert.equal(first.value.version, retry.value.version);
+  const conflictOperationId = randomUUID();
+  const conflict = await api("sync/push", 409, {
+    bearer: mobile.value.accessToken,
+    data: {
+      ...operation,
+      operationId: conflictOperationId,
+      data: { title: "Stale Android workout", minutes: 14, date: "2026-12-06" },
+    },
+  });
+  assert.equal(conflict.value.error, "conflict");
+  assert.equal(conflict.value.operationId, conflictOperationId);
+  assert.equal(conflict.value.current.entity, "workout");
+  assert.equal(conflict.value.current.id, operation.id);
+  assert.equal(conflict.value.current.deleted, false);
+  assert.equal(conflict.value.current.data.title, "From Android");
+  assert.equal(typeof conflict.value.current.data.createdAt, "number");
+  assert.equal(conflict.value.current.data.sourceId, null);
+  const reused = await api("sync/push", 409, {
+    bearer: mobile.value.accessToken,
+    data: { ...operation, data: { ...operation.data, title: "Changed after receipt" } },
+  });
+  assert.equal(reused.value.error, "operation_reused");
   const webWorkouts = await api("workouts", 200, { cookie: web.cookie });
   assert.ok(webWorkouts.value.workouts.some((entry) => entry.id === operation.id));
   const otherWeb = await api("login", 200, { data: other });
