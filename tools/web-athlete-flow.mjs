@@ -7,7 +7,23 @@ async function checkZeroEquipment(page, origin, api, web) {
   const circuit = page.locator("#zero .zero-details");
   await circuit.locator("summary").click();
   assert.ok(await circuit.locator(".functional-list li").count() > 0);
-  assert.equal(await circuit.locator("select option").count(), 4);
+  const circuitSelect = circuit.locator("select").first();
+  const categorySelect = circuit.locator("select").nth(1);
+  assert.ok(await circuitSelect.locator("option").count() >= 20);
+  assert.ok(await circuit.locator(".functional-list li button").count() >= 60);
+  assert.equal(await circuit.getByRole("button", { name: /Voice guidance/i }).count(), 0);
+
+  await categorySelect.selectOption("bottles");
+  const bottleExercise = circuit.getByRole("button", { name: "Bottle goblet squat", exact: true });
+  await bottleExercise.waitFor();
+  assert.equal(await circuit.locator(".functional-list li button").count(), 8);
+  await bottleExercise.click();
+  const exerciseDetails = await circuit.innerText();
+  for (const label of ["Technique:", "Muscles:", "Difficulty:", "Equipment:", "Repetitions or duration:", "Common mistakes:", "Precautions:", "Easier exercise option:"]) {
+    assert.ok(exerciseDetails.includes(label), label);
+  }
+  await categorySelect.selectOption("all");
+  assert.ok(await circuit.locator(".functional-list li button").count() >= 60);
   await page.clock.install();
   const time = circuit.locator("output");
   const initial = await time.innerText();
@@ -24,21 +40,19 @@ async function checkZeroEquipment(page, origin, api, web) {
   await circuit.getByText("Rounds: 0", { exact: true }).waitFor();
   assert.equal(await time.innerText(), initial);
 
-  await circuit.locator("select").selectOption("1");
+  await circuitSelect.selectOption("1");
   assert.match(await circuit.locator("summary").innerText(), /Small-space|Мале приміщення|Небольшое|小空間/);
-  await circuit.locator("select").selectOption("0");
+  await circuitSelect.selectOption("0");
   assert.match(await circuit.locator("summary").innerText(), /Beginner|Початківц|Начальн|初學|入門/);
 
   await page.evaluate(() => {
-    window.__zeroSpeech = [];
+    window.__zeroSpeechCalls = 0;
     Object.defineProperty(window, "speechSynthesis", {
       configurable: true,
       value: {
-        cancel() {},
+        cancel() { window.__zeroSpeechCalls += 1; },
         getVoices: () => [],
-        speak(utterance) {
-          window.__zeroSpeech.push({ text: utterance.text, lang: utterance.lang });
-        },
+        speak() { window.__zeroSpeechCalls += 1; },
       },
     });
   });
@@ -50,22 +64,16 @@ async function checkZeroEquipment(page, origin, api, web) {
   await circuit.getByText(/Reps · .+: 3/).waitFor();
   await page.clock.runFor(30_000);
   await circuit.getByText(/Rest interval/).waitFor();
-  let speech = await page.evaluate(() => window.__zeroSpeech);
-  assert.ok(speech.some((entry) => entry.text.includes("Rest interval") && entry.lang === "en-US"), JSON.stringify(speech));
-
-  await circuit.getByRole("button", { name: "Voice guidance: on" }).click();
-  const announcementsBefore = speech.length;
+  assert.equal(await page.evaluate(() => window.__zeroSpeechCalls), 0);
   await page.clock.runFor(35_000);
-  speech = await page.evaluate(() => window.__zeroSpeech);
-  assert.equal(speech.length, announcementsBefore);
-  await circuit.getByRole("button", { name: "Voice guidance: off" }).click();
+  assert.equal(await page.evaluate(() => window.__zeroSpeechCalls), 0);
   await circuit.getByRole("button", { name: "Pause", exact: true }).click();
   await circuit.getByRole("button", { name: "Count a round" }).click();
   await circuit.getByText("Rounds: 1", { exact: true }).waitFor();
   await circuit.getByRole("button", { name: "Finish workout" }).click();
   await circuit.getByText(/Workout saved to the athlete log/).waitFor();
-  speech = await page.evaluate(() => window.__zeroSpeech);
-  assert.ok(speech.some((entry) => entry.text.includes("Workout complete")), JSON.stringify(speech));
+  assert.equal(await page.evaluate(() => window.__zeroSpeechCalls), 0);
+  assert.equal(await circuit.getByRole("button", { name: /Voice guidance/i }).count(), 0);
 
   const { workouts } = (await api("workouts", 200, { cookie: web.cookie })).value;
   const saved = workouts.find((workout) => workout.title.startsWith("ZERO EQUIPMENT"));
@@ -105,7 +113,7 @@ async function checkZeroEquipment(page, origin, api, web) {
     for (const [locale, finishLabel] of [["uk", "Завершити тренування"], ["ru", "Завершить тренировку"], ["zh-Hant", "結束訓練"]]) {
       await secondPage.locator(".select-language select").selectOption(locale);
       const localized = secondPage.locator("#zero .zero-details");
-      assert.equal(await localized.locator("select option").count(), 4);
+      assert.ok(await localized.locator("select").first().locator("option").count() >= 20);
       assert.ok((await localized.locator("summary").innerText()).length > 0);
       await localized.getByRole("button", { name: finishLabel }).waitFor();
       assert.equal(await secondPage.locator("html").getAttribute("lang"), locale);
