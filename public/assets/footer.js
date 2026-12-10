@@ -1,6 +1,6 @@
 const groups = [
     { title: "platform", links: [
-            ["platform", "platform"], ["IRON AI", "ai"], ["IRON ANATOMY", "anatomy"], ["IRON FORCE Android", "android"],
+            ["platform", "platform"], ["IRON AI", "ai"], ["IRON FORCE Android", "android"],
         ] },
     { title: "trainingLinks", links: [
             ["athlete", "athlete"], ["coach", "coach"], ["ZERO EQUIPMENT", "zero"], ["IRON WILL", "will"],

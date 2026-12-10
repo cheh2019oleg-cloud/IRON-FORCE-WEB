@@ -1260,13 +1260,6 @@ form select {
 .ai-banner img {
   object-position: center 34%;
 }
-.anatomy-banner {
-  min-height: 530px;
-}
-.anatomy-banner img {
-  object-fit: cover;
-  object-position: center;
-}
 .eco-split {
   background: var(--surface);
   grid-template-columns: 1fr 1.22fr;
@@ -1565,9 +1558,6 @@ form select {
   .eco-immersive {
     min-height: 370px;
   }
-  .anatomy-banner {
-    min-height: 500px;
-  }
   .athlete-art,
   .eco-split > img {
     min-height: 240px;
@@ -1585,24 +1575,7 @@ form select {
     grid-template-columns: 1fr;
   }
 }
-.anatomy-banner img {
-  object-fit: contain;
-  object-position: right center;
-  background: #131415;
-}
-.anatomy-banner:after {
-  background:
-    linear-gradient(90deg, #111214b8, #0000 64%),
-    linear-gradient(#0000 54%, #101114da 83%, #101114 100%);
-}
 @media (width<=680px) {
-  .anatomy-banner img {
-    object-position: center top;
-    max-height: 410px;
-  }
-  .anatomy-banner:after {
-    background: linear-gradient(#0000 53%, #101114e6 81%, #101114 95%);
-  }
 }
 .social-banner {
   min-height: 365px;
@@ -1730,25 +1703,6 @@ form select {
 .user-text {
   white-space: pre-wrap;
 }
-.anatomy-canvas {
-  background: radial-gradient(ellipse, var(--panel), var(--bg) 70%);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  place-items: center;
-  width: 100%;
-  height: 390px;
-  display: grid;
-  overflow: hidden;
-}
-.anatomy-canvas canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-.anatomy-tools {
-  gap: 10px;
-  display: grid;
-}
 .functional-metrics {
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 12px;
@@ -1766,9 +1720,6 @@ form select {
   margin: 0;
 }
 @media (width<=680px) {
-  .anatomy-canvas {
-    height: 320px;
-  }
   .plan-row {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

@@ -14980,12 +14980,7 @@ var et = w($e),
       `Персональные спортивные рекомендации с учётом твоих целей.`,
       `依據你的目標提供個人化運動建議。`,
     ],
-    anatomy: [
-      `Анатомія руху та робота м’язів у вправах.`,
-      `The anatomy of movement and muscle engagement.`,
-      `Анатомия движения и работа мышц в упражнениях.`,
-      `探索動作解剖與訓練中的肌肉運作。`,
-    ],
+
     log: [
       `Записуй тренування та відстежуй їх тривалість.`,
       `Log your workouts and track training time.`,
@@ -15241,18 +15236,8 @@ var et = w($e),
       `Персональный AI-тренер для планирования нагрузки и анализа прогресса.`,
       `個人 AI 教練，協助規劃訓練負荷並檢視進度。`,
     ],
-    anatomyAlt: [
-      `Повнофігурна анатомічна скульптура з виділеними групами м’язів.`,
-      `Full-body anatomy sculpture with highlighted muscle groups.`,
-      `Полнофигурная анатомическая скульптура с выделенными группами мышц.`,
-      `標示肌群的全身解剖雕塑。`,
-    ],
-    anatomyConcept: [
-      `Концепт візуалізації`,
-      `Visualization concept`,
-      `Концепт визуализации`,
-      `視覺概念`,
-    ],
+
+
     athleteDetail: [
       `Ведіть журнал тренувань і переглядайте тривалість та динаміку занять в особистому кабінеті.`,
       `Log workouts and follow training time and trends in your dashboard.`,
@@ -15564,18 +15549,8 @@ var et = w($e),
       `Журнал модерации`,
       `審核記錄`,
     ],
-    anatomyGuide: [
-      `Схематична 3D-модель. Оберіть м’язову групу або поверніть фігуру.`,
-      `Schematic 3D model. Select a muscle group or rotate the figure.`,
-      `Схематическая 3D-модель. Выберите мышечную группу или поверните фигуру.`,
-      `3D 示意模型。選擇肌群或旋轉模型。`,
-    ],
-    anatomyUnavailable: [
-      `3D потребує WebGL. Перелік вправ доступний нижче.`,
-      `3D requires WebGL. The exercise list is available below.`,
-      `Для 3D нужен WebGL. Список упражнений доступен ниже.`,
-      `3D 需要 WebGL。下方提供動作列表。`,
-    ],
+
+
     rotate: [`Поворот моделі`, `Rotate model`, `Поворот модели`, `旋轉模型`],
     startTimer: [
       `Запустити таймер`,
@@ -18103,32 +18078,7 @@ function Lt({ t: e, locale: t, open: n, role: r }) {
               }),
             ],
           }),
-          (0, O.jsxs)(`article`, {
-            id: `anatomy`,
-            className: `eco-immersive anatomy-banner`,
-            children: [
-              (0, O.jsx)(`img`, {
-                src: Ft + `anatomy.webp`,
-                alt: e(`anatomyAlt`),
-                loading: `lazy`,
-              }),
-              (0, O.jsxs)(`div`, {
-                className: `immersive-content`,
-                children: [
-                  (0, O.jsx)(It, { t: e, status: `development` }),
-                  (0, O.jsx)(Be, { className: `eco-emblem`, size: 24 }),
-                  (0, O.jsx)(`h3`, { children: `IRON ANATOMY` }),
-                  (0, O.jsx)(`p`, { children: e(`anatomy`) }),
-                  (0, O.jsx)(`small`, { children: e(`anatomyConcept`) }),
-                  (0, O.jsxs)(`button`, {
-                    className: `button primary`,
-                    onClick: () => n(`athlete`, `iron-anatomy`),
-                    children: [e(`exercise`), (0, O.jsx)(_e, { size: 17 })],
-                  }),
-                ],
-              }),
-            ],
-          }),
+          null,
         ],
       }),
       (0, O.jsxs)(`article`, {
@@ -18647,28 +18597,7 @@ function Bt({ t: e, brand: t }) {
     }),
   });
 }
-var Vt = {
-  "hip-abduction": { primary: [`glutes`], secondary: [`core`] },
-  "hip-hinge": {
-    primary: [`hamstrings`, `glutes`],
-    secondary: [`back`, `core`],
-  },
-  "wall-pushup": {
-    primary: [`chest`, `arms`],
-    secondary: [`shoulders`, `core`],
-  },
-  bridge: { primary: [`glutes`, `hamstrings`], secondary: [`core`] },
-  "bird-dog": { primary: [`core`, `glutes`], secondary: [`shoulders`, `back`] },
-  "dead-bug": { primary: [`core`], secondary: [`shoulders`, `quads`] },
-  "bandless-row": { primary: [`back`], secondary: [`shoulders`, `arms`] },
-  row: { primary: [`back`], secondary: [`arms`, `shoulders`, `core`] },
-  "shoulder-press": { primary: [`shoulders`, `arms`], secondary: [`core`] },
-  squat: { primary: [`quads`, `glutes`], secondary: [`core`, `hamstrings`] },
-  march: { primary: [`quads`, `glutes`], secondary: [`core`, `calves`] },
-  "calf-raise": { primary: [`calves`], secondary: [`core`] },
-  curl: { primary: [`arms`], secondary: [`shoulders`, `core`] },
-  rdl: { primary: [`hamstrings`, `glutes`], secondary: [`back`, `core`] },
-};
+var Vt = {};
 function Ht(e, t) {
   let n = (1 - Math.cos(t)) / 2,
     r = (e) => () => e;
@@ -18939,7 +18868,7 @@ var Ut = `modulepreload`,
       rest: 75,
     },
   ],
-  N = (0, d.lazy)(() => Yt(() => import(`./anatomy-model-DvIdvPUT.js`), [])),
+  N = null,
   Qt = (e, t) => {
     let n = jt.find((t) => t.id === e);
     return n ? At(n.name, t) : e;
@@ -18977,13 +18906,7 @@ function $t({
     ),
     ue = s.data?.plans ?? [],
     de = c.data?.assignments ?? [];
-  function w(e) {
-    if (!Object.hasOwn(Vt, e)) return;
-    (oe(e), ie(!0));
-    let t = document.querySelector(`#iron-anatomy`);
-    t &&
-      ((t.open = !0), t.scrollIntoView(), t.querySelector(`summary`)?.focus());
-  }
+
   function fe() {
     let e = document.querySelector(`#training-builder`);
     e && ((e.open = !0), e.scrollIntoView());
@@ -19072,11 +18995,7 @@ function $t({
                       children: [At(kt[e.group], r), ` · `, n(e.equipment)],
                     }),
                     (0, O.jsx)(`p`, { children: At(e.cue, r) }),
-                    (0, O.jsx)(`button`, {
-                      className: `button secondary`,
-                      onClick: () => w(e.id),
-                      children: n(`anatomy`),
-                    }),
+                    null,
                   ],
                 },
                 e.id,
@@ -19270,7 +19189,7 @@ function $t({
                       items: a.items,
                       t: n,
                       locale: r,
-                      onMovement: w,
+
                     }),
                     (0, O.jsxs)(`div`, {
                       className: `functional-actions`,
@@ -19334,7 +19253,7 @@ function $t({
                       items: e.items,
                       t: n,
                       locale: r,
-                      onMovement: w,
+
                     }),
                     !i &&
                       (0, O.jsx)(`button`, {
@@ -19417,75 +19336,12 @@ function $t({
             (f(void 0), g(e), fe());
           },
         }),
-      (0, O.jsxs)(M, {
-        id: `iron-anatomy`,
-        title: `IRON ANATOMY`,
-        children: [
-          (0, O.jsx)(`p`, { children: n(`anatomyGuide`) }),
-          !C &&
-            (0, O.jsx)(`button`, {
-              className: `button secondary`,
-              onClick: () => ie(!0),
-              children: n(`anatomy`),
-            }),
-          C &&
-            (0, O.jsx)(d.Suspense, {
-              fallback: (0, O.jsx)(`p`, {
-                role: `status`,
-                children: n(`loading`),
-              }),
-              children: (0, O.jsx)(N, {
-                t: n,
-                locale: r,
-                muscle: se,
-                select: ce,
-                movementId: ae,
-                setMovement: oe,
-              }),
-            }),
-          (0, O.jsxs)(`label`, {
-            className: `anatomy-choice`,
-            children: [
-              n(`allGroups`),
-              (0, O.jsx)(`select`, {
-                value: se,
-                onChange: (e) => ce(e.target.value),
-                children: Ot.filter((e) => e !== `cardio`).map((e) =>
-                  (0, O.jsx)(`option`, { value: e, children: At(kt[e], r) }, e),
-                ),
-              }),
-            ],
-          }),
-          (0, O.jsx)(`div`, {
-            className: `functional-grid`,
-            children: jt
-              .filter((e) => e.group === se)
-              .map((e) =>
-                (0, O.jsxs)(
-                  `article`,
-                  {
-                    className: `functional-card`,
-                    children: [
-                      (0, O.jsx)(`h3`, { children: At(e.name, r) }),
-                      (0, O.jsx)(`p`, { children: At(e.cue, r) }),
-                      (0, O.jsx)(`button`, {
-                        className: `button secondary`,
-                        onClick: () => w(e.id),
-                        children: n(`anatomy`),
-                      }),
-                    ],
-                  },
-                  e.id,
-                ),
-              ),
-          }),
-        ],
-      }),
+      null,
       (0, O.jsx)(rn, { t: n, locale: r, api: t, workouts: o }),
     ],
   });
 }
-function en({ items: e, t, locale: n, onMovement: r }) {
+function en({ items: e, t, locale: n,  }) {
   return (0, O.jsx)(`ol`, {
     className: `functional-list`,
     children: e.map((e, i) =>
@@ -19509,11 +19365,7 @@ function en({ items: e, t, locale: n, onMovement: r }) {
               (0, O.jsxs)(O.Fragment, {
                 children: [
                   ` · `,
-                  (0, O.jsx)(`button`, {
-                    className: `button secondary`,
-                    onClick: () => r(e.exercise),
-                    children: t(`anatomy`),
-                  }),
+                  null,
                 ],
               }),
           ],

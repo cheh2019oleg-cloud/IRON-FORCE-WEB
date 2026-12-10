@@ -28,7 +28,7 @@ await check("me", 200, { account: null });
 await check("sync/pull", 401);
 await check("sync/snapshot", 401);
 await check("workouts", 401);
-for (const catalog of ["exercises", "anatomy", "zero-equipment"]) {
+for (const catalog of ["exercises", "zero-equipment"]) {
   await check("catalog/" + catalog, 200);
 }
-console.log("Health, mail readiness, access checks, and three catalogs passed");
+console.log("Health, mail readiness, access checks, and two catalogs passed");

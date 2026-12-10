@@ -1,29 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
-async function checkAnatomy(page) {
-  const section = page.locator("#iron-anatomy");
-  await section.locator("summary").click();
-  await section.getByRole("button", { name: "The anatomy of movement and muscle engagement." }).first().click();
-  const model = section.locator(".anatomy-tools");
-  const canvas = model.locator("canvas");
-  await canvas.waitFor();
-  await model.getByRole("button", { name: "Side", exact: true }).click();
-  assert.equal(await model.getByLabel("Rotate model").inputValue(), "90");
-  await model.getByRole("button", { name: "Skeletal view" }).click();
-  await model.getByRole("button", { name: "Skeletal view", pressed: true }).waitFor();
-  await model.locator("select").selectOption("bridge");
-  await model.getByRole("button", { name: "Animate exercise" }).click();
-  await model.getByLabel("Animation speed").waitFor();
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    const bounds = await canvas.boundingBox();
-    assert.ok(bounds && bounds.width > 100 && bounds.height > 100);
-    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
-  }
-  await model.getByRole("button", { name: "Animate exercise", pressed: true }).click();
-}
-
 async function checkZeroEquipment(page, origin) {
   await page.goto(origin.href);
   const circuit = page.locator("#zero .zero-details");
@@ -153,11 +130,10 @@ export async function checkAthleteFlow(api, db, { web, otherWeb, origin }) {
     const saved = (await api("workouts", 200, { cookie: web.cookie })).value.workouts.find((workout) => workout.title === planName);
     await api("workouts/" + saved.id + "/sets", 404, { cookie: otherWeb.cookie });
     assert.deepEqual((await api("nutrition?day=" + today, 200, { cookie: otherWeb.cookie })).value.entries, []);
-    await checkAnatomy(page);
     await checkZeroEquipment(page, origin);
   } finally {
     await browser.close();
   }
 
-  console.log("Athlete WEB flow passed: planning, completion, sets, nutrition, analytics, history, private eco journal, Anatomy and Zero Equipment.");
+  console.log("Athlete WEB flow passed: planning, completion, sets, nutrition, analytics, history, private eco journal, Zero Equipment.");
 }
