@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IRON ANATOMY — IRON FORCE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #ff7315;
+      --secondary: #ffc107;
+      --stabilizer: #4fc3f7;
+      --inactive: #444444;
+      --bg: #0b0d0f;
+      --surface: #1c2025;
+      --text: #f1f3f5;
+    }
+    .light {
+      --bg: #f1f3f5;
+      --surface: #ffffff;
+      --text: #0b0d0f;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Manrope', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+    .header h1 {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 700;
+      font-size: 32px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+    .header h1 span { color: var(--primary); }
+    .theme-toggle {
+      background: var(--surface);
+      border: 2px solid var(--primary);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .controls {
+      display: flex;
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .controls button {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      padding: 10px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: 'Manrope', sans-serif;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .controls button.active {
+      background: var(--primary);
+      color: #0b0d0f;
+    }
+    .viewport {
+      position: relative;
+      height: 450px;
+      background: linear-gradient(180deg, var(--surface) 0%, var(--bg) 100%);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+    .canvas-3d {
+      position: relative;
+      width: 220px;
+      height: 400px;
+      transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .figure {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+    .body-part {
+      position: absolute;
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+    .body-part:hover {
+      transform: scale(1.05);
+      filter: brightness(1.2);
+    }
+    /* Head */
+    .head {
+      width: 55px;
+      height: 65px;
+      border-radius: 50% 50% 45% 45%;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 0;
+      z-index: 10;
+      background: linear-gradient(145deg, #d4a87a 0%, #b8906a 100%);
+    }
+    /* Neck */
+    .neck {
+      width: 22px;
+      height: 25px;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 60px;
+      z-index: 5;
+      background: linear-gradient(145deg, #d4a87a 0%, #b8906a 100%);
+    }
+    /* Traps */
+    .traps {
+      width: 140px;
+      height: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 75px;
+      border-radius: 50% 50% 0 0;
+      z-index: 2;
+      background: linear-gradient(145deg, #cc4444 0%, #aa2222 100%);
+    }
+    /* Chest */
+    .chest {
+      width: 100px;
+      height: 75px;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 80px;
+      border-radius: 12px 12px 8px 8px;
+      z-index: 4;
+      background: linear-gradient(145deg, #cc4444 0%, #aa2222 100%);
+    }
+    /* Abs */
+    .abs {
+      width: 75px;
+      height: 65px;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 150px;
+      border-radius: 8px;
+      z-index: 3;
+      background: linear-gradient(145deg, #cc4444 0%, #aa2222 100%);
+    }
+    /* Lats */
+    .lats {
+      width: 110px;
+      height: 65px;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 95px;
+      border-radius: 5px 5px 25px 25px;
+      z-index: 1;
+      background: linear-gradient(145deg, #cc4444 0%, #aa2222 100%);
+    }
+    /* Shoulders */
+    .deltoid {
+      width: 35px;
+      height: 40px;
+      top: 78px;
+      border-radius: 50% 50% 35% 35%;
+      z-index: 3;
+      background: linear-gradient(145deg, #cc4444 0%, #aa2222 100%);
+    }
+    .deltoid-l { left: 15px; }
+    .deltoid-r { right: 15px; }
+    /* Biceps */
+    .bicep {
+      width: 24px;
+      height: 50px;
+      top: 113px;
+      border-radius: 12px;
+      z-index: 3;
+      background: linear-gradient(145deg, #cc4444 0%, #aa2222 100%);
+    }
+    .bicep-l { left: 22px; }
+    .bicep-r { right: 22px; }
+    /* Triceps */
+    .tricep {
+      width: 22px;
+      height: 45px;
+      top: 113px;
+      border-radius: 12px;
+      z-index: 2;
+      background: linear-gradient(145deg, #cc4444 0%, #aa2222 100%);
+    }
+    .tricep-l { left: 5px; }
+    .tricep-r { right: 5px; }
+    /* Forearms */
+    .forearm {
+      width: 20px;
+      height: 55px;
+      top: 158px;
+      border-radius: 10px;
+      z-index: 2;
+      background: linear-gradient(145deg, #d4a87a 0%, #b8906a 100%);
+    }
+    .forearm-l { left: 25px; }
+    .forearm-r { right: 25px; }
+    /* Hips */
+    .hips {
+      width: 90px;
+      height: 35px;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 205px;
+      border-radius: 8px 8px 12px 12px;
+      z-index: 2;
+      background: linear-gradient(145deg, #d4a87a 0%, #b8906a 100%);
+    }
+    /* Glutes */
+    .glute {
+      width: 80px;
+      height: 40px;
+      top: 208px;
+      border-radius: 12px 12px 8px 8px;
+      z-index: 1;
+      background: linear-gradient(145deg, #cc4444 0%, #aa2222 100%);
+    }
+    .glute-l { left: 30px; }
+    .glute-r { right: 30px; }
+    /* Quadriceps */
+    .quad {
+      width: 40px;
+      height: 90px;
+      top: 230px;
+      border-radius: 12px;
+      z-index: 2;
+      background: linear-gradient(145deg, #cc4444 0%, #aa2222 100%);
+    }
+    .quad-l { left: 48px; }
+    .quad-r { right: 48px; }
+    /* Hamstrings */
+    .hamstring {
+      width: 36px;
+      height: 85px;
+      top: 235px;
+      border-radius: 12px;
+      z-index: 1;
+      background: linear-gradient(145deg, #cc4444 0%, #aa2222 100%);
+    }
+    .hamstring-l { left: 52px; }
+    .hamstring-r { right: 52px; }
+    /* Calves */
+    .calf {
+      width: 28px;
+      height: 80px;
+      top: 315px;
+      border-radius: 10px 10px 15px 15px;
+      z-index: 1;
+      background: linear-gradient(145deg, #cc4444 0%, #aa2222 100%);
+    }
+    .calf-l { left: 54px; }
+    .calf-r { right: 54px; }
+    /* Rotation controls */
+    .rotation-controls {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      z-index: 20;
+    }
+    .rotation-controls button {
+      background: var(--surface);
+      border: 1px solid #333;
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+    .rotation-controls button:hover {
+      background: var(--primary);
+      color: #0b0d0f;
+    }
+    /* Exercise selector */
+    .exercise-selector {
+      margin-bottom: 15px;
+    }
+    .exercise-btn {
+      background: var(--surface);
+      border: 2px solid var(--primary);
+      color: var(--text);
+      padding: 14px 28px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 700;
+      font-size: 18px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      width: 100%;
+      transition: all 0.2s;
+    }
+    .exercise-btn:hover {
+      background: var(--primary);
+      color: #0b0d0f;
+    }
+    /* Animation controls */
+    .animation-controls {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 20px;
+      padding: 14px;
+      background: var(--surface);
+      border-radius: 10px;
+    }
+    .animation-controls button {
+      background: var(--primary);
+      border: none;
+      color: #0b0d0f;
+      padding: 12px 24px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .animation-controls button.playing {
+      background: #ff4444;
+    }
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-left: auto;
+    }
+    .speed-control label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .speed-control input {
+      width: 80px;
+      accent-color: var(--primary);
+    }
+    /* Muscle info */
+    .muscle-info {
+      background: var(--surface);
+      border: 2px solid var(--primary);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 20px;
+      animation: slideIn 0.3s ease;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .muscle-info h3 {
+      margin: 0 0 8px 0;
+      color: var(--primary);
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .muscle-info p { margin: 0; font-size: 14px; }
+    /* Legend */
+    .legend {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      padding: 14px;
+      background: var(--surface);
+      border-radius: 10px;
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .legend-color {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+    }
+    .primary { background: var(--primary); }
+    .secondary { background: var(--secondary); }
+    .stabilizer { background: var(--stabilizer); }
+    .inactive { background: var(--inactive); }
+    @media (max-width: 600px) {
+      .header { flex-direction: column; align-items: flex-start; }
+      .viewport { height: 380px; }
+      .canvas-3d { transform: scale(0.8); }
+      .legend { gap: 10px; font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>IRON <span>ANATOMY</span></h1>
+    <button class="theme-toggle" onclick="toggleTheme()">◐ Тема</button>
+  </div>
+
+  <div class="controls">
+    <button class="active" onclick="setViewMode('muscles')">М'язи</button>
+    <button onclick="setViewMode('skeleton')">Скелет</button>
+    <button onclick="setViewMode('combined')">Комб.</button>
+  </div>
+
+  <div class="viewport">
+    <div class="canvas-3d" id="canvas">
+      <div class="figure" id="figure"></div>
+    </div>
+    <div class="rotation-controls">
+      <button onclick="rotate(-45)">◀</button>
+      <button onclick="rotate(0)">Спереду</button>
+      <button onclick="rotate(90)">Бік</button>
+      <button onclick="rotate(180)">Ззаду</button>
+      <button onclick="rotate(45)">▶</button>
+    </div>
+  </div>
+
+  <div class="exercise-selector">
+    <button class="exercise-btn" id="exerciseBtn" onclick="cycleExercise()">Вправа: Присідання</button>
+  </div>
+
+  <div class="animation-controls">
+    <button id="playBtn" onclick="togglePlay()">▶ Анімація</button>
+    <div class="speed-control">
+      <label>Швидкість</label>
+      <input type="range" min="0.5" max="2" step="0.25" value="1" id="speedSlider">
+      <span id="speedValue">1x</span>
+    </div>
+  </div>
+
+  <div class="muscle-info" id="muscleInfo" style="display:none">
+    <h3 id="muscleName"></h3>
+    <p id="muscleFunction"></p>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><span class="legend-color primary"></span> Основні</div>
+    <div class="legend-item"><span class="legend-color secondary"></span> Допоміжні</div>
+    <div class="legend-item"><span class="legend-color stabilizer"></span> Стабілізатори</div>
+    <div class="legend-item"><span class="legend-color inactive"></span> Не задіяні</div>
+  </div>
+
+  <script>
+    const muscleNames = {
+      uk: { quads: "Квадрицепси", glutes: "Сідниці", hamstrings: "Задня поверхня стегна", calves: "Литки", chest: "Груди", triceps: "Трицепси", deltoids: "Дельти", biceps: "Біцепси", lats: "Широчайші", traps: "Трапеції", abs: "Прес", lowerback: "Поперек" },
+      en: { quads: "Quadriceps", glutes: "Glutes", hamstrings: "Hamstrings", calves: "Calves", chest: "Chest", triceps: "Triceps", deltoids: "Deltoids", biceps: "Biceps", lats: "Latissimus", traps: "Trapezius", abs: "Abs", lowerback: "Lower Back" },
+      ru: { quads: "Квадрицепсы", glutes: "Ягодицы", hamstrings: "Задняя поверхность бедра", calves: "Икры", chest: "Грудь", triceps: "Трицепсы", deltoids: "Дельты", biceps: "Бицепсы", lats: "Широчайшие", traps: "Трапеции", abs: "Пресс", lowerback: "Поясница" },
+      "zh-Hant": { quads: "股四頭肌", glutes: "臀大肌", hamstrings: "膕繩肌", calves: "小腿", chest: "胸肌", triceps: "三頭肌", deltoids: "三角肌", biceps: "二頭肌", lats: "背闊肌", traps: "斜方肌", abs: "腹肌", lowerback: "下背" }
+    };
+
+    const muscleFunctions = {
+      uk: { quads: "Розгинання коліна", glutes: "Розгинання стегна", hamstrings: "Згинання коліна", calves: "Піднімання на носки", chest: "Згинання рук", triceps: "Розгинання руки", deltoids: "Піднімання рук", biceps: "Згинання передпліччя", lats: "Приведення руки", traps: "Піднімання плечей", abs: "Стабілізація корпусу", lowerback: "Розгинання спини" },
+      en: { quads: "Knee extension", glutes: "Hip extension", hamstrings: "Knee flexion", calves: "Calf raise", chest: "Arm flexion", triceps: "Arm extension", deltoids: "Arm raise", biceps: "Forearm flexion", lats: "Arm adduction", traps: "Shoulder elevation", abs: "Core stabilization", lowerback: "Back extension" },
+      ru: { quads: "Разгибание колена", glutes: "Разгибание бедра", hamstrings: "Сгибание колена", calves: "Подъем на носки", chest: "Сгибание рук", triceps: "Разгибание руки", deltoids: "Подъем рук", biceps: "Сгибание предплечья", lats: "Приведение руки", traps: "Подъем плеч", abs: "Стабилизация корпуса", lowerback: "Разгибание спины" },
+      "zh-Hant": { quads: "伸膝", glutes: "伸髖", hamstrings: "屈膝", calves: "提踵", chest: "屈臂", triceps: "伸臂", deltoids: "舉臂", biceps: "屈前臂", lats: "手臂內收", traps: "抬肩", abs: "核心穩定", lowerback: "背部伸展" }
+    };
+
+    const exercises = [
+      { id: "squat", name: { uk: "Присідання", en: "Squat", ru: "Приседания", "zh-Hant": "深蹲" }, primary: ["quads", "glutes", "hamstrings"], secondary: ["calves", "abs"], stabilizer: ["lowerback"] },
+      { id: "pushup", name: { uk: "Віджимання", en: "Push-up", ru: "Отжимания", "zh-Hant": "伏地挺身" }, primary: ["chest", "triceps"], secondary: ["deltoids", "abs"], stabilizer: ["lowerback", "glutes"] },
+      { id: "bench", name: { uk: "Жим лежачи", en: "Bench Press", ru: "Жим лежа", "zh-Hant": "臥推" }, primary: ["chest", "triceps"], secondary: ["deltoids"], stabilizer: ["lowerback"] },
+      { id: "pullup", name: { uk: "Підтягування", en: "Pull-up", ru: "Подтягивания", "zh-Hant": "引體向上" }, primary: ["lats", "biceps"], secondary: ["forearms", "deltoids"], stabilizer: ["lowerback", "abs"] },
+      { id: "deadlift", name: { uk: "Станова тяга", en: "Deadlift", ru: "Становая тяга", "zh-Hant": "硬舉" }, primary: ["hamstrings", "glutes", "lowerback"], secondary: ["quads", "traps"], stabilizer: ["abs"] },
+      { id: "lunge", name: { uk: "Випади", en: "Lunge", ru: "Выпады", "zh-Hant": "弓箭步" }, primary: ["quads", "glutes"], secondary: ["hamstrings", "calves"], stabilizer: ["abs", "lowerback"] },
+      { id: "curl", name: { uk: "Згинання рук", en: "Bicep Curl", ru: "Сгибание рук", "zh-Hant": "彎舉" }, primary: ["biceps"], secondary: ["forearms"], stabilizer: ["deltoids"] },
+      { id: "raise", name: { uk: "Піднімання рук", en: "Shoulder Raise", ru: "Подъем рук", "zh-Hant": "肩部推舉" }, primary: ["deltoids"], secondary: ["traps"], stabilizer: ["abs"] },
+      { id: "fly", name: { uk: "Розведення рук", en: "Fly", ru: "Разведение рук", "zh-Hant": "飛鳥" }, primary: ["chest"], secondary: ["deltoids"], stabilizer: ["triceps", "abs"] }
+    ];
+
+    let currentExercise = 0;
+    let currentRotation = 0;
+    let selectedMuscle = null;
+    let isPlaying = false;
+    let animationSpeed = 1;
+    let locale = "uk";
+    let viewMode = "muscles";
+
+    const parts = [
+      { id: "head", class: "head" },
+      { id: "neck", class: "neck" },
+      { id: "traps", class: "traps" },
+      { id: "chest", class: "chest" },
+      { id: "abs", class: "abs" },
+      { id: "lats", class: "lats" },
+      { id: "deltoid-l", class: "deltoid deltoid-l" },
+      { id: "deltoid-r", class: "deltoid deltoid-r" },
+      { id: "bicep-l", class: "bicep bicep-l" },
+      { id: "bicep-r", class: "bicep bicep-r" },
+      { id: "tricep-l", class: "tricep tricep-l" },
+      { id: "tricep-r", class: "tricep tricep-r" },
+      { id: "forearm-l", class: "forearm forearm-l" },
+      { id: "forearm-r", class: "forearm forearm-r" },
+      { id: "hips", class: "hips" },
+      { id: "glute-l", class: "glute glute-l" },
+      { id: "glute-r", class: "glute glute-r" },
+      { id: "quad-l", class: "quad quad-l" },
+      { id: "quad-r", class: "quad quad-r" },
+      { id: "hamstring-l", class: "hamstring hamstring-l" },
+      { id: "hamstring-r", class: "hamstring hamstring-r" },
+      { id: "calf-l", class: "calf calf-l" },
+      { id: "calf-r", class: "calf calf-r" }
+    ];
+
+    function getMuscleColor(muscleId) {
+      const ex = exercises[currentExercise];
+      if (ex.primary.includes(muscleId)) return "var(--primary)";
+      if (ex.secondary.includes(muscleId)) return "var(--secondary)";
+      if (ex.stabilizer.includes(muscleId)) return "var(--stabilizer)";
+      return "var(--inactive)";
+    }
+
+    function updateColors() {
+      const ex = exercises[currentExercise];
+      parts.forEach(part => {
+        const el = document.getElementById(part.id);
+        if (el) {
+          if (viewMode === "skeleton") {
+            el.style.background = "#f5f5dc";
+          } else if (viewMode === "combined") {
+            el.style.background = el.classList.contains("head") || el.classList.contains("neck") || el.classList.contains("hips") || el.classList.contains("forearm") 
+              ? "linear-gradient(145deg, #d4a87a 0%, #b8906a 100%)" 
+              : getMuscleColor(part.id);
+          } else {
+            el.style.background = getMuscleColor(part.id);
+          }
+        }
+      });
+    }
+
+    function renderFigure() {
+      const figure = document.getElementById("figure");
+      figure.innerHTML = parts.map(p => 
+        `<div id="${p.id}" class="${p.class}" onclick="selectMuscle('${p.id}')"></div>`
+      ).join("");
+      updateColors();
+    }
+
+    function selectMuscle(id) {
+      selectedMuscle = selectedMuscle === id ? null : id;
+      const info = document.getElementById("muscleInfo");
+      if (selectedMuscle) {
+        const name = muscleNames[locale][selectedMuscle] || selectedMuscle;
+        const func = muscleFunctions[locale][selectedMuscle] || "";
+        document.getElementById("muscleName").textContent = name;
+        document.getElementById("muscleFunction").textContent = "Функція: " + func;
+        info.style.display = "block";
+      } else {
+        info.style.display = "none";
+      }
+    }
+
+    function rotate(angle) {
+      currentRotation = angle;
+      document.getElementById("canvas").style.transform = `rotateY(${angle}deg)`;
+    }
+
+    function cycleExercise() {
+      currentExercise = (currentExercise + 1) % exercises.length;
+      const ex = exercises[currentExercise];
+      const names = ex.name;
+      const name = names[locale] || names.uk;
+      document.getElementById("exerciseBtn").textContent = "Вправа: " + name;
+      updateColors();
+      if (selectedMuscle) {
+        const info = document.getElementById("muscleInfo");
+        if (info.style.display === "none") info.style.display = "block";
+      }
+    }
+
+    function setViewMode(mode) {
+      viewMode = mode;
+      document.querySelectorAll(".controls button").forEach((btn, i) => {
+        btn.classList.toggle("active", i === ["muscles", "skeleton", "combined"].indexOf(mode));
+      });
+      updateColors();
+    }
+
+    function toggleTheme() {
+      document.body.classList.toggle("light");
+    }
+
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      const btn = document.getElementById("playBtn");
+      btn.textContent = isPlaying ? "⏸ Стоп" : "▶ Анімація";
+      btn.classList.toggle("playing", isPlaying);
+      if (isPlaying) animate();
+    }
+
+    function animate() {
+      if (!isPlaying) return;
+      const ex = exercises[currentExercise];
+      let phase = 0;
+      const interval = setInterval(() => {
+        if (!isPlaying) { clearInterval(interval); return; }
+        phase = (phase + 1) % 4;
+        const scale = phase % 2 === 0 ? 1 : 1.02;
+        document.getElementById("figure").style.transform = `scale(${scale})`;
+      }, 500 / animationSpeed);
+    }
+
+    document.getElementById("speedSlider").addEventListener("input", (e) => {
+      animationSpeed = parseFloat(e.target.value);
+      document.getElementById("speedValue").textContent = animationSpeed + "x";
+    });
+
+    renderFigure();
+  </script>
+</body>
+</html>
