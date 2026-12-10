@@ -1,0 +1,34 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+const root=process.argv[2]||process.cwd();
+const model=fs.readFileSync(path.join(root,'public/anatomy/ecorche.meshopt.glb'));
+assert.equal(model.toString('ascii',0,4),'glTF');
+assert.equal(model.readUInt32LE(4),2);
+assert.equal(model.readUInt32LE(8),model.length);
+const length=model.readUInt32LE(12);
+assert.equal(model.readUInt32LE(16),0x4e4f534a);
+const gltf=JSON.parse(model.toString('utf8',20,20+length));
+const structures=JSON.parse(fs.readFileSync(path.join(root,'public/anatomy/ecorche.structures.json'),'utf8'));
+const meshes=gltf.nodes.filter(n=>n.mesh!==undefined);
+assert.equal(meshes.length,634);
+assert.equal(structures.length,634);
+assert.equal(new Set(meshes.map(n=>n.extras.name)).size,634);
+assert.equal(gltf.skins?.length||0,0);
+assert.equal(gltf.animations?.length||0,0);
+assert(gltf.buffers.every(b=>!b.uri),'Model must be self-contained');
+assert(model.length<25*1024*1024,'Cloudflare static asset size');
+for(const n of meshes){assert(n.extras.name);assert(['skeleton','superficial muscles','deep muscles'].includes(n.extras.layer));assert(structures.some(s=>s.name===n.extras.name));}
+let triangles=0;
+for(const mesh of gltf.meshes)for(const p of mesh.primitives){assert.equal(p.mode??4,4);assert(p.attributes.POSITION!==undefined);assert(p.attributes.NORMAL!==undefined);assert(p.attributes.COLOR_0!==undefined);triangles+=gltf.accessors[p.indices].count/3;}
+assert.equal(triangles,984688);
+const main=fs.readFileSync(path.join(root,'public/assets/index-pylL1wjB.js'),'utf8');
+assert(main.includes('import(`./anatomy-final.js`)'));
+assert(!main.includes('import(`./anatomy-model-DvIdvPUT.js`)'));
+assert(main.includes('location.pathname===`/anatomy-review`'));
+const source=fs.readFileSync(path.join(root,'tools/anatomy/anatomy-final.js'),'utf8');
+assert(!/new THREE\.(Sphere|Box|Capsule|Cylinder)Geometry/.test(source));
+assert(source.includes('renderer.dispose()')&&source.includes('controls.dispose()')&&source.includes('abort.abort()'));
+const result={status:'PASS',scope:'Static GLB integrity and anatomy integration wiring; not visual acceptance',bytes:model.length,sha256:crypto.createHash('sha256').update(model).digest('hex'),meshes:meshes.length,triangles,skins:0,animations:0,layers:Object.fromEntries(['skeleton','deep muscles','superficial muscles'].map(layer=>[layer,meshes.filter(n=>n.extras.layer===layer).length]))};
+console.log(JSON.stringify(result,null,2));
