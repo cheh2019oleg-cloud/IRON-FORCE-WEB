@@ -24,10 +24,10 @@
     "assets/google-sign-in.js": "557c7fbd306524074a03064e902820699afce644ec560b97d6748780412828de",
     "assets/habit-name.js": "d13e3c7a59c9933b6f1b90da34d2f1763d5c79fbb465ebca7d8b25c0e3664e5d",
     "assets/hero.js": "f7a3aae2d7ac7b49a62aec033b5536744c0a45bdb0ba4287a67ca955e5efa596",
-    "assets/index-7jzhDusm.css": "abbbb1afbad53c1066174f6e1b50b29c86f8758b29eb0b15526539fae3731743",
+    "assets/index-7jzhDusm.css": "725a47eaf45e528328a66ca9a3d3a1bc05cc58f8c2bb64deaede111de293b2f3",
     "assets/index-pylL1wjB.js": "c583850aa1282f09269ffcfaec187540cabd040426e6c5af6800048945d85fa2",
     "assets/information-page.js": "78bd1b941ef8ccd09c25297f7bda7bd7b4d8bc29e004b3f6507e002a2a3a8ab3",
-    "assets/iron-ai.js": "78617c8c18f0c522f585ee1ef17bce777ce1d4b6ef2a2cc8c995fceed7e6d7cd",
+    "assets/iron-ai.js": "a5141c99abd6d677fe2eb193eb9f63664f4296a58757f250a78e9566c1875f9b",
     "assets/junior.js": "c7c5af0b7b74face9e499fe9f1aaedc74294523e58a5c0936f0e6784f8711df9",
     "assets/locale.js": "8f72b70d21afbf7a7963f812db8d60df85ea9b569ed91d25581eef56a47a7c2a",
     "assets/manrope-cyrillic-400-normal-BMzJvInZ.woff2": "5a987d1484070f1ea54de7c10ebfa4057a18e379361dbe5fd5c4fa4c2d95ef39",
@@ -90,7 +90,7 @@
     "manifest.webmanifest": "e1f8ad494e2aa34c0aa4ceca5e575f88c9e1bb468ca06042d2e52ad2c3cafdb7",
     "mark.svg": "8628f8ac66fe0d5929303eaebfc48b2824bf942c98f502f0285f18fb3fb1495c",
     "robots.txt": "c3d7261dac0d8aeecf6e107adc1190cc958698029a899d33252b011ae0d9fa38",
-    "service-worker.js": "756c0fee90a8b7448d1cb01fabfaf71ddb455fa9eaf843cc56a77f7a744a976d",
+    "service-worker.js": "aac0a534aa035896618db287637bf4fdcb7a56b128263c7a975853053ae96ebb",
     "sitemap.xml": "9cbe1f4e1c956dd5e6cd351b74153f0122d8eb4006dd990b04dc678076f2afba"
   },
   "unavailable": {

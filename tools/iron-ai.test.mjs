@@ -106,12 +106,33 @@ test("iron ai autonomous flow with model, safety and coach protection", async ()
     assert.equal(overview.value.age >= 18, true);
 
     const chat = await api("ai/chat", 200, { cookie: web.cookie, data: { message: "Склади мені тренування на сьогодні", locale: "uk" } });
-    assert.equal(chat.value.engine, "model");
-    assert.match(chat.value.reply, /fake-model/);
+    assert.equal(chat.value.engine, "rules", "structured today intent uses the sport engine without model latency");
+    assert.ok(chat.value.workout, "today reply carries a structured workout for the start button");
+    assert.ok(chat.value.workout.items.length >= 4);
+    assert.match(chat.value.reply, /Сьогоднішнє тренування/);
+    assert.match(chat.value.reply, /— \d+×\d+/);
     assert.ok(chat.value.chatId);
 
+    const openChat = await api("ai/chat", 200, { cookie: web.cookie, data: { message: "Поясни техніку присідань для початківця", locale: "uk" } });
+    assert.equal(openChat.value.engine, "model");
+    assert.match(openChat.value.reply, /fake-model/);
+
+    const increase = await api("ai/chat", 200, { cookie: web.cookie, data: { message: "Чи потрібно мені збільшити навантаження?", locale: "uk" } });
+    assert.equal(increase.value.safety, undefined, "збільшити must not be mistaken for біль");
+
+    const streamResponse = await runtime.dispatchFetch(base + "/api/v1/ai/chat/stream", {
+      method: "POST",
+      headers: { Origin: base, "Content-Type": "application/json", Cookie: web.cookie },
+      body: JSON.stringify({ message: "Розкажи коротко про користь розминки", locale: "uk" }),
+    });
+    assert.equal(streamResponse.status, 200);
+    const streamText = await streamResponse.text();
+    assert.match(streamText, /"type":"delta"/);
+    assert.match(streamText, /"type":"done"/);
+    assert.match(streamText, /fake-model/);
+
     const leaked = await chat.value, again = await api("ai/chats/" + leaked.chatId, 200, { cookie: web.cookie });
-    assert.equal(again.value.messages.length, 2);
+    assert.ok(again.value.messages.length >= 2);
     await api("ai/chats/" + leaked.chatId, 404, { cookie: otherWeb.cookie });
 
     const banned = await api("ai/chat", 200, { cookie: web.cookie, data: { message: "FAILMODEL дай пораду", locale: "uk" } });

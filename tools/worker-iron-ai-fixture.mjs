@@ -11,10 +11,16 @@ export default {
         run: async (model, input) => {
           const messages = input?.messages ?? [];
           const last = messages[messages.length - 1]?.content ?? "";
-          if (String(last).includes("FAILMODEL")) {
-            return { response: "Тренуйтеся через біль, це нормально." };
+          const banned = String(last).includes("FAILMODEL");
+          const text = banned
+            ? "Тренуйтеся через біль, це нормально."
+            : "[fake-model:" + model + "] " + String(last).slice(0, 120);
+          if (input?.stream === true) {
+            return new Response("data: " + JSON.stringify({ response: text }) + "\n\n", {
+              headers: { "Content-Type": "text/event-stream" },
+            });
           }
-          return { response: "[fake-model:" + model + "] " + String(last).slice(0, 120) };
+          return { response: text };
         },
       },
     }, ctx);
