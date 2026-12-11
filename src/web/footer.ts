@@ -9,13 +9,13 @@ interface FooterProps {
 
 const groups = [
   { title: "platform", links: [
-    ["platform", "platform"], ["IRON AI", "ai"], ["IRON FORCE Android", "android"],
+    ["platform", "/#platform"], ["IRON AI", "/ai"], ["IRON FORCE Android", "/#android"],
   ] },
   { title: "trainingLinks", links: [
-    ["athlete", "athlete"], ["coach", "coach"], ["ZERO EQUIPMENT", "zero"], ["IRON WILL", "will"],
+    ["athlete", "/athlete"], ["coach", "/coach"], ["ZERO EQUIPMENT", "/zero"], ["IRON WILL", "/will"], ["IRON JUNIOR", "/junior"],
   ] },
   { title: "community", links: [
-    ["IRON ROOM", "community"], ["IRON SOCIAL", "social"], ["arena", "arena"], ["eco", "eco"], ["pricing", "pricing"],
+    ["IRON ROOM", "/room"], ["IRON SOCIAL", "/social"], ["arena", "/arena"], ["eco", "/eco"], ["pricing", "/#pricing"],
   ] },
 ] as const;
 
@@ -34,7 +34,7 @@ export function RecoveryFooter({ react, label, brand, helpLinks }: FooterProps) 
         ),
         ...groups.map(({ title, links }) => el("nav", { key: title, "aria-label": label(title) },
           el("h2", null, label(title)),
-          ...links.map(([text, anchor]) => el("a", { key: anchor, href: "/#" + anchor }, translated.has(text) ? label(text) : text)),
+          ...links.map(([text, href]) => el("a", { key: href, href }, translated.has(text) ? label(text) : text)),
         )),
         el("nav", { "aria-label": label("legal") },
           el("h2", null, label("legal")),

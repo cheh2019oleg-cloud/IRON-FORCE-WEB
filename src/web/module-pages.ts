@@ -1,0 +1,284 @@
+import type { ComponentType, createElement, ReactNode, useEffect, useRef, useState } from "react";
+import { ZeroEquipment } from "./zero-equipment.js";
+
+type LocaleReact = {
+  createElement: typeof createElement;
+  useEffect: typeof useEffect;
+  useRef: typeof useRef;
+  useState: typeof useState;
+};
+
+type Icon = ComponentType<{ size?: number; className?: string }>;
+type RoundIcon = ComponentType<{ size: number }>;
+type Account = { id: string; role: string } | null;
+type Api = (path: string, method?: string, body?: object) => Promise<unknown>;
+
+export type ModuleKey = "ai" | "athlete" | "coach" | "room" | "social" | "arena" | "eco" | "zero" | "will" | "junior";
+
+interface ModuleMeta {
+  key: ModuleKey;
+  path: string;
+  name: string;
+  status: string;
+  descriptionKey: string;
+  image: string;
+  targets: string[];
+}
+
+const modules: ModuleMeta[] = [
+  { key: "ai", path: "/ai", name: "IRON AI", status: "development", descriptionKey: "aiCoach", image: "/ecosystem/ai.webp", targets: ["iron-ai-tools"] },
+  { key: "athlete", path: "/athlete", name: "IRON ATHLETE", status: "available", descriptionKey: "athleteDetail", image: "/ecosystem/athlete.webp", targets: [] },
+  { key: "coach", path: "/coach", name: "COACH CENTER", status: "partial", descriptionKey: "coachDetail", image: "/ecosystem/coach.webp", targets: ["coach-profile", "training-builder", "exercise-library", "iron-ai-tools"] },
+  { key: "room", path: "/room", name: "IRON ROOM", status: "partial", descriptionKey: "roomDetail", image: "/ecosystem/room.webp", targets: ["rooms-title"] },
+  { key: "social", path: "/social", name: "IRON SOCIAL", status: "partial", descriptionKey: "social", image: "/ecosystem/social.webp", targets: ["social-feed"] },
+  { key: "arena", path: "/arena", name: "IRON ARENA", status: "partial", descriptionKey: "arenaText", image: "/ecosystem/arena.webp", targets: ["arena-events"] },
+  { key: "eco", path: "/eco", name: "IRON ECO", status: "partial", descriptionKey: "ecoDetail", image: "/ecosystem/eco.webp", targets: ["eco-events"] },
+  { key: "zero", path: "/zero", name: "ZERO EQUIPMENT", status: "fullModule", descriptionKey: "zeroPlan", image: "/ecosystem/zero.webp", targets: [] },
+  { key: "will", path: "/will", name: "IRON WILL", status: "partial", descriptionKey: "willSlogan", image: "/ecosystem/will.webp", targets: ["habit-tracker"] },
+  { key: "junior", path: "/junior", name: "IRON JUNIOR", status: "development", descriptionKey: "juniorDetail", image: "", targets: ["junior"] },
+];
+
+interface ModulePageProps {
+  react: LocaleReact;
+  t: (key: string) => string;
+  locale: string;
+  mod: ModuleKey | null;
+  account: Account;
+  api: Api;
+  navigate: (path: string) => void;
+  openAuth: (role?: string, section?: string) => void;
+  roundIcon: RoundIcon;
+  children?: ReactNode;
+}
+
+export function ModulePage({ react, t, locale, mod, account, api, navigate, openAuth, roundIcon, children }: ModulePageProps) {
+  const el = react.createElement;
+  const meta = modules.find((item) => item.key === mod) ?? modules[0];
+  const rootRef = react.useRef<HTMLDivElement>(null);
+
+  react.useEffect(() => {
+    if (!mod || mod === "zero") return;
+    const root = rootRef.current;
+    if (!root) return;
+    let first: Element | null = null;
+    for (const id of meta.targets) {
+      const node = root.querySelector("#" + id);
+      if (!node) continue;
+      if (node instanceof HTMLDetailsElement) node.open = true;
+      first = first ?? node;
+    }
+    first?.scrollIntoView();
+  }, [mod, account?.id]);
+
+  if (!mod) return children ?? null;
+
+  function scrollToTarget() {
+    const root = rootRef.current;
+    if (!root) return;
+    for (const id of meta.targets) {
+      const node = root.querySelector("#" + id);
+      if (!node) continue;
+      if (node instanceof HTMLDetailsElement) node.open = true;
+      node.scrollIntoView();
+      return;
+    }
+    root.scrollIntoView();
+  }
+
+  function go(event: { preventDefault: () => void }, path: string) {
+    event.preventDefault();
+    navigate(path);
+  }
+
+  const navLinks = [
+    el("a", { key: "home", href: "/", onClick: (event: { preventDefault: () => void }) => go(event, "/") }, t("home")),
+    ...(account ? [el("a", { key: "dashboard", href: "/dashboard", onClick: (event: { preventDefault: () => void }) => go(event, "/dashboard") }, t("account"))] : []),
+    ...modules.map((item) => el("a", {
+      key: item.key,
+      href: item.path,
+      "aria-current": item.key === mod ? "page" : undefined,
+      onClick: (event: { preventDefault: () => void }) => go(event, item.path),
+    }, item.name)),
+  ];
+
+  const roleNote = mod === "coach" && account?.role === "athlete"
+    ? el("small", { key: "role-note" }, t("coachOnly"))
+    : mod === "will" && account?.role === "coach"
+      ? el("small", { key: "role-note" }, t("athleteOnly"))
+      : null;
+
+  const cta = mod === "zero"
+    ? null
+    : account
+      ? el("button", { key: "cta", className: "button primary", onClick: scrollToTarget }, t("account"))
+      : el("button", { key: "cta", className: "button primary", onClick: () => openAuth(mod === "coach" ? "coach" : "athlete", meta.targets[0]) }, t("join"));
+
+  return el("article", { id: mod === "room" ? "community" : mod, className: "module-page", "data-module": mod },
+    el("div", { className: "module-hero" },
+      meta.image ? el("img", { className: "module-hero-img", src: meta.image, alt: "", loading: "lazy" }) : null,
+      el("div", { className: "module-hero-copy" },
+        el("span", { className: "eco-state " + meta.status }, t(meta.status)),
+        el("h1", null, meta.name),
+        el("p", null, t(meta.descriptionKey)),
+        mod === "zero" ? el("p", { className: "manifesto" }, t("zeroSlogan")) : null,
+        roleNote,
+        cta,
+      ),
+    ),
+    el("nav", { className: "module-nav", "aria-label": t("platform") }, ...navLinks),
+    el("div", { ref: rootRef },
+      mod === "zero"
+        ? el(ZeroEquipment, { react, t, locale, api, accountId: account?.id ?? null, roundIcon })
+        : el("div", { className: "module-dashboard", "data-module": mod }, children),
+    ),
+  );
+}
+
+interface PlatformCardsProps {
+  react: LocaleReact;
+  t: (key: string) => string;
+  role?: string;
+  navigate: (path: string) => void;
+  icons: { ai?: Icon; athlete?: Icon; room?: Icon; arena?: Icon; eco?: Icon; android?: Icon };
+}
+
+export function PlatformCards({ react, t, role, navigate, icons }: PlatformCardsProps) {
+  const el = react.createElement;
+  const base = "/ecosystem/";
+  const open = (path: string) => (event: { preventDefault: () => void }) => {
+    event.preventDefault();
+    navigate(path);
+  };
+  const state = (status: string) => el("span", { className: "eco-state " + status }, t(status));
+  const emblem = (Icon: Icon | undefined) => Icon ? el(Icon, { className: "eco-emblem", size: 24 }) : null;
+  const link = (path: string) => el("a", { className: "button primary", href: path, onClick: open(path) }, t("openModule"));
+
+  return el("section", { id: "platform", className: "ecosystem max", "aria-labelledby": "ecosystem-title" },
+    el("div", { className: "eco-intro" },
+      el("div", { className: "eyebrow" }, el("i"), t("ecosystem")),
+      el("h2", { id: "ecosystem-title" }, t("all")),
+      el("p", null, t("ecosystemIntro")),
+    ),
+    el("div", { className: "science-pair" },
+      el("article", { id: "ai", className: "eco-immersive ai-banner" },
+        el("img", { src: base + "ai.webp", alt: "", loading: "lazy" }),
+        el("div", { className: "immersive-content" },
+          state("development"),
+          emblem(icons.ai),
+          el("h3", null, "IRON AI"),
+          el("p", null, t("aiCoach")),
+          link("/ai"),
+        ),
+      ),
+    ),
+    el("article", { id: "athlete", className: "eco-split athlete-banner" },
+      el("div", { className: "eco-editorial" },
+        state("available"),
+        emblem(icons.athlete),
+        el("h3", null, "IRON ATHLETE"),
+        el("p", null, t("athleteDetail")),
+        link("/athlete"),
+      ),
+      el("div", { className: "athlete-art" },
+        el("img", { src: base + "athlete.webp", alt: "", loading: "lazy" }),
+      ),
+    ),
+    el("div", { className: "team-pair" },
+      el("article", { id: "coach", className: "team-banner" },
+        el("img", { src: base + "coach.webp", alt: "", loading: "lazy" }),
+        el("div", { className: "eco-editorial" },
+          state("partial"),
+          el("h3", null, "COACH CENTER"),
+          el("p", null, t("coachDetail")),
+          role === "athlete" ? el("small", null, t("coachOnly")) : link("/coach"),
+        ),
+      ),
+      el("article", { id: "community", className: "team-banner room-banner" },
+        el("img", { src: base + "room.webp", alt: "", loading: "lazy" }),
+        el("div", { className: "eco-editorial" },
+          state("partial"),
+          emblem(icons.room),
+          el("h3", null, "IRON ROOM"),
+          el("p", null, t("roomDetail")),
+          link("/room"),
+        ),
+      ),
+    ),
+    el("article", { id: "arena", className: "eco-immersive arena-banner" },
+      el("img", { src: base + "arena.webp", alt: "", loading: "lazy" }),
+      el("div", { className: "immersive-content" },
+        state("partial"),
+        emblem(icons.arena),
+        el("h3", null, "IRON ARENA"),
+        el("p", null, t("arenaText")),
+        link("/arena"),
+      ),
+    ),
+    el("article", { id: "eco", className: "eco-split nature-banner" },
+      el("img", { src: base + "eco.webp", alt: "", loading: "lazy" }),
+      el("div", { className: "eco-editorial" },
+        state("partial"),
+        emblem(icons.eco),
+        el("h3", null, "IRON ECO"),
+        el("p", null, t("ecoDetail")),
+        link("/eco"),
+      ),
+    ),
+    el("div", { className: "training-pair" },
+      el("article", { id: "zero", className: "training-banner" },
+        el("img", { src: base + "zero.webp", alt: "", loading: "lazy" }),
+        el("div", { className: "eco-editorial" },
+          state("fullModule"),
+          el("h3", null, "ZERO EQUIPMENT"),
+          el("p", { className: "manifesto" }, t("zeroSlogan")),
+          el("p", null, t("zeroPlan")),
+          link("/zero"),
+        ),
+      ),
+      el("article", { id: "will", className: "training-banner" },
+        el("img", { src: base + "will.webp", alt: "", loading: "lazy" }),
+        el("div", { className: "eco-editorial" },
+          state("partial"),
+          el("h3", null, "IRON WILL"),
+          el("p", { className: "manifesto" }, t("willSlogan")),
+          role === "coach" ? el("small", null, t("athleteOnly")) : link("/will"),
+        ),
+      ),
+    ),
+    el("article", { id: "junior", className: "eco-split android-banner" },
+      el("div", { className: "eco-editorial" },
+        state("development"),
+        el("h3", null, "IRON JUNIOR"),
+        el("p", null, t("juniorDetail")),
+        link("/junior"),
+      ),
+    ),
+    el("article", { id: "android", className: "eco-split android-banner" },
+      el("div", { className: "eco-editorial" },
+        state("development"),
+        emblem(icons.android),
+        el("h3", null, "IRON FORCE", el("br"), "ANDROID"),
+        el("p", null, t("androidDetail")),
+        el("small", null, t("androidConcept")),
+      ),
+      el("img", { src: base + "android.webp", alt: t("androidAlt"), loading: "lazy" }),
+    ),
+    el("article", { id: "social", className: "eco-immersive social-banner" },
+      el("img", { src: base + "social.webp", alt: "", loading: "lazy" }),
+      el("div", { className: "immersive-content" },
+        state("partial"),
+        emblem(icons.room),
+        el("h3", null, "IRON SOCIAL"),
+        el("p", null, t("social")),
+        link("/social"),
+      ),
+    ),
+    el("div", { className: "eco-baseline" },
+      el("section", { id: "pricing" },
+        el("h3", null, t("pricing")),
+        el("p", null, t("pricingText")),
+        state("development"),
+      ),
+    ),
+  );
+}
