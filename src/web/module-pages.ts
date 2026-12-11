@@ -2,6 +2,7 @@ import type { ComponentType, createElement, ReactNode, useEffect, useRef, useSta
 import { ZeroEquipment } from "./zero-equipment.js";
 import { IronAiPanel } from "./iron-ai.js";
 import { AthleteCabinet } from "./athlete-cabinet.js";
+import { WillCabinet } from "./will-cabinet.js";
 
 type LocaleReact = {
   createElement: typeof createElement;
@@ -36,7 +37,7 @@ const modules: ModuleMeta[] = [
   { key: "arena", path: "/arena", name: "IRON ARENA", status: "partial", descriptionKey: "arenaText", image: "/ecosystem/arena.webp", targets: ["arena-events"] },
   { key: "eco", path: "/eco", name: "IRON ECO", status: "partial", descriptionKey: "ecoDetail", image: "/ecosystem/eco.webp", targets: ["eco-events"] },
   { key: "zero", path: "/zero", name: "ZERO EQUIPMENT", status: "fullModule", descriptionKey: "zeroPlan", image: "/ecosystem/zero.webp", targets: [] },
-  { key: "will", path: "/will", name: "IRON WILL", status: "partial", descriptionKey: "willSlogan", image: "/ecosystem/will.webp", targets: ["habit-tracker"] },
+  { key: "will", path: "/will", name: "IRON WILL", status: "willFull", descriptionKey: "willDetail", image: "/ecosystem/will.webp", targets: [] },
   { key: "junior", path: "/junior", name: "IRON JUNIOR", status: "development", descriptionKey: "juniorDetail", image: "", targets: ["junior"] },
 ];
 
@@ -135,7 +136,9 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
           ? el(IronAiPanel, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "iron-ai-tools") })
           : mod === "athlete"
             ? el(AthleteCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "athlete-cabinet") })
-            : el("div", { className: "module-dashboard", "data-module": mod }, children),
+            : mod === "will"
+              ? el(WillCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "iron-will") })
+              : el("div", { className: "module-dashboard", "data-module": mod }, children),
     ),
   );
 }
@@ -244,9 +247,10 @@ export function PlatformCards({ react, t, role, navigate, icons }: PlatformCards
       el("article", { id: "will", className: "training-banner" },
         el("img", { src: base + "will.webp", alt: "", loading: "lazy" }),
         el("div", { className: "eco-editorial" },
-          state("partial"),
+          state("willFull"),
           el("h3", null, "IRON WILL"),
           el("p", { className: "manifesto" }, t("willSlogan")),
+          el("p", null, t("willDetail")),
           role === "coach" ? el("small", null, t("athleteOnly")) : link("/will"),
         ),
       ),
