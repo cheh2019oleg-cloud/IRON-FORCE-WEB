@@ -6,6 +6,7 @@ import { WillCabinet } from "./will-cabinet.js";
 import { SocialCabinet } from "./social-cabinet.js";
 import { ArenaCabinet } from "./arena-cabinet.js";
 import { EcoCabinet } from "./eco-cabinet.js";
+import { CoachCabinet } from "./coach-cabinet.js";
 
 type LocaleReact = {
   createElement: typeof createElement;
@@ -34,7 +35,7 @@ interface ModuleMeta {
 const modules: ModuleMeta[] = [
   { key: "ai", path: "/ai", name: "IRON AI", status: "fullModule", descriptionKey: "aiCoach", image: "/ecosystem/ai.webp", targets: ["iron-ai-tools"] },
   { key: "athlete", path: "/athlete", name: "IRON ATHLETE", status: "athleteFull", descriptionKey: "athleteDetail", image: "/ecosystem/athlete.webp", targets: [] },
-  { key: "coach", path: "/coach", name: "COACH CENTER", status: "partial", descriptionKey: "coachDetail", image: "/ecosystem/coach.webp", targets: ["coach-profile", "training-builder", "exercise-library", "iron-ai-tools"] },
+  { key: "coach", path: "/coach", name: "COACH CENTER", status: "coachFull", descriptionKey: "coachDetail", image: "/ecosystem/coach.webp", targets: [] },
   { key: "room", path: "/room", name: "IRON ROOM", status: "partial", descriptionKey: "roomDetail", image: "/ecosystem/room.webp", targets: ["rooms-title"] },
   { key: "social", path: "/social", name: "IRON SOCIAL", status: "socialFull", descriptionKey: "social", image: "/ecosystem/social.webp", targets: [] },
   { key: "arena", path: "/arena", name: "IRON ARENA", status: "arenaFull", descriptionKey: "arenaText", image: "/ecosystem/arena.webp", targets: [] },
@@ -107,9 +108,7 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
     }, item.name)),
   ];
 
-  const roleNote = mod === "coach" && account?.role === "athlete"
-    ? el("small", { key: "role-note" }, t("coachOnly"))
-    : mod === "will" && account?.role === "coach"
+  const roleNote = mod === "will" && account?.role === "coach"
       ? el("small", { key: "role-note" }, t("athleteOnly"))
       : null;
 
@@ -130,6 +129,7 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
         mod === "social" ? el("p", { className: "manifesto" }, t("socialSlogan")) : null,
         mod === "arena" ? el("p", { className: "manifesto" }, t("arenaSlogan")) : null,
         mod === "eco" ? el("p", { className: "manifesto" }, t("ecoSlogan")) : null,
+        mod === "coach" ? el("p", { className: "manifesto" }, t("coachSlogan")) : null,
         roleNote,
         cta,
       ),
@@ -150,6 +150,8 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
                   ? el(ArenaCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "arena-cabinet") })
                   : mod === "eco"
                     ? el(EcoCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "eco-cabinet") })
+                    : mod === "coach"
+                      ? el(CoachCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("coach", "coach-cabinet") })
                 : el("div", { className: "module-dashboard", "data-module": mod }, children),
     ),
   );
@@ -208,10 +210,11 @@ export function PlatformCards({ react, t, role, navigate, icons }: PlatformCards
       el("article", { id: "coach", className: "team-banner" },
         el("img", { src: base + "coach.webp", alt: "", loading: "lazy" }),
         el("div", { className: "eco-editorial" },
-          state("partial"),
+          state("coachFull"),
           el("h3", null, "COACH CENTER"),
           el("p", null, t("coachDetail")),
-          role === "athlete" ? el("small", null, t("coachOnly")) : link("/coach"),
+          el("small", null, t("coachSlogan")),
+          link("/coach"),
         ),
       ),
       el("article", { id: "community", className: "team-banner room-banner" },
