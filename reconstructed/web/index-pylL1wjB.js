@@ -15252,12 +15252,7 @@ var et = w($e),
       `在個人控制台記錄訓練、查看運動時間與趨勢。`,
     ],
     sample: [`Приклад`, `Example`, `Пример`, `範例`],
-    coachDetail: [
-      `Заповніть профіль тренера та запросіть свою команду до приватної кімнати.`,
-      `Set up your coach profile and invite your team to a private room.`,
-      `Заполните профиль тренера и пригласите команду в закрытую комнату.`,
-      `建立教練個人資料，並邀請團隊加入私人房間。`,
-    ],
+    coachFull:[`Повноцінний професійний кабінет тренера`,`Full professional coach cabinet`,`Полноценный профессиональный кабинет тренера`,`完整專業教練室`],coachSlogan:[`Твій досвід. Їхня сила. Спільна перемога`,`Your experience. Their strength. Shared victory`,`Твой опыт. Их сила. Общая победа`,`你的經驗。他們的力量。共同的勝利`],coachDetail:[`COACH CENTER — професійний цифровий кабінет тренера для керування спортсменами, спортивними групами, тренувальними програмами, календарем, відвідуваністю, аналітикою та звітністю. Інтелектуальна підтримка IRON AI та інтеграція з усією екосистемою IRON FORCE`,`COACH CENTER — a professional digital coach cabinet for managing athletes, sport groups, training programs, calendar, attendance, analytics and reporting. Intelligent IRON AI support and integration with the entire IRON FORCE ecosystem`,`COACH CENTER — профессиональный цифровой кабинет тренера для управления спортсменами, спортивными группами, тренировочными программами, календарём, посещаемостью, аналитикой и отчётностью. Интеллектуальная поддержка IRON AI и интеграция со всей экосистемой IRON FORCE`,`COACH CENTER — 專業數位教練室，用於管理運動員、運動團體、訓練課程、日曆、出席、分析與報告。IRON AI 智慧支援，並與整個 IRON FORCE 生態系統整合`],
     roomDetail: [
       `Створіть приватну кімнату зі своєю назвою та описом. Учасники долучаються за кодом.`,
       `Create a private room with your own name and description. Members join with a code.`,
