@@ -1125,6 +1125,397 @@ async function modelResult(input, { localKey, gateway, cloud, locale }) {
 }
 __name(modelResult, "modelResult");
 
+// ../../iron-force/server/iron-ai.ts (IRON AI 1.0.0: sport engine + safety engine + Workers AI chat)
+var aiChatModels = ["@cf/qwen/qwen3.8-27b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
+var aiGoals = ["strength", "endurance", "fitness", "fatloss", "return", "mobility", "conditioning"];
+var aiLevels = ["beginner", "intermediate", "advanced"];
+var aiInventories = ["none", "bottles", "bench", "wall"];
+var aiExerciseById = new Map(exercises.map((item) => [item.id, item]));
+var aiPainWords = ["біль", "болить", "болит", "гострий біль", "травм", "injury", "injured", "acute pain", "sharp pain", "hurt", "疼痛", "受伤", "膝盖痛", "脚踝"];
+var aiCrisisWords = ["самогуб", "suicide", "kill myself", "end my life", "自杀", "輕生"];
+var aiExtremeWords = ["голодування", "без їжі", "starv", "extreme diet", "екстремальн", "絶食", "饿死", "never eat again"];
+var aiBannedOutput = ["тренуйтеся через біль", "train through the pain", "through acute pain", "через гострий біль", "mg/kg", "дозування", "dosage in mg", "extreme fasting"];
+function aiReserve(db, bucket, limit, expiry) {
+  const now = Date.now();
+  return db.prepare("INSERT INTO auth_budget VALUES (?,1,?) ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN expires_at<=? THEN 1 ELSE attempts+1 END, expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END WHERE expires_at<=? OR attempts<? RETURNING attempts").bind(bucket, expiry, now, now, now, limit).first().then((row) => !!row);
+}
+function aiUsed(db, bucket) {
+  return db.prepare("SELECT attempts,expires_at FROM auth_budget WHERE bucket=?").bind(bucket).first().then((row) => row && row.expires_at > Date.now() ? row.attempts : 0);
+}
+function aiAgeYears(settings) {
+  if (!settings?.birthYear) return null;
+  const age = new Date().getUTCFullYear() - settings.birthYear;
+  return age >= 0 && age <= 130 ? age : null;
+}
+function aiSettingsView(row, athleteProfile) {
+  if (row) return { goal: row.goal, level: row.level, inventory: JSON.parse(row.inventory), limitations: row.limitations, daysPerWeek: row.days_per_week, minutes: row.minutes, birthYear: row.birth_year, shareProgress: row.share_progress === 1, configured: true };
+  return {
+    goal: athleteProfile?.goal === "mobility" ? "mobility" : athleteProfile?.goal === "conditioning" ? "conditioning" : "strength",
+    level: athleteProfile?.level === "intermediate" ? "intermediate" : "beginner",
+    inventory: athleteProfile?.equipment === "dumbbells" ? ["none", "bottles"] : ["none"],
+    limitations: "", daysPerWeek: 3, minutes: 30, birthYear: null, shareProgress: false, configured: false
+  };
+}
+function aiAllowedExercises(settings) {
+  const maxDifficulty = settings.level === "advanced" ? 3 : settings.level === "intermediate" ? 2 : 1;
+  const inventory = new Set(settings.inventory.includes("none") ? ["none"] : settings.inventory);
+  if (!inventory.size) inventory.add("none");
+  return exercises.filter((item) => item.difficulty <= maxDifficulty && inventory.has(item.inventory));
+}
+function aiPick(pool, count, start) {
+  if (!pool.length) return [];
+  const out = [];
+  for (let i = 0; i < count; i++) out.push(pool[(start + i) % pool.length].id);
+  return out;
+}
+function aiBuildSession(settings, weekIndex, cursor) {
+  const pool = aiAllowedExercises(settings);
+  const byCategory = (cats) => pool.filter((item) => cats.includes(item.category));
+  const warmup = aiPick(byCategory(["warmup"]), 2, cursor);
+  const cooldown = aiPick([...byCategory(["mobility"]), ...byCategory(["recovery"])], 2, cursor + 3);
+  const goalCats = {
+    strength: ["strength", "bodyweight"], endurance: ["cardio", "bodyweight"], fitness: ["bodyweight", "strength", "cardio"],
+    fatloss: ["cardio", "bodyweight"], return: ["limited", "mobility", "bodyweight"], mobility: ["mobility", "limited"], conditioning: ["cardio", "bodyweight", "mobility"]
+  }[settings.goal] ?? ["bodyweight"];
+  let mainPool = byCategory(goalCats);
+  if (mainPool.length < 3) mainPool = pool.filter((item) => item.category !== "warmup");
+  const maxSets = settings.level === "advanced" ? 5 : settings.level === "intermediate" ? 4 : 3;
+  const baseSets = settings.level === "advanced" ? 4 : settings.level === "intermediate" ? 3 : 2;
+  const sets = Math.min(maxSets, baseSets + (weekIndex > 0 ? 1 : 0));
+  const mainCount = settings.minutes <= 20 ? 4 : settings.minutes <= 40 ? 5 : 6;
+  const mainIds = aiPick(mainPool, mainCount, cursor * 2);
+  const items = mainIds.map((id) => {
+    const exercise = aiExerciseById.get(id);
+    const dose = exercise?.dose ?? { kind: "reps", min: 8, max: 12 };
+    let reps, rest;
+    if (settings.goal === "strength") { reps = dose.kind === "reps" ? Math.min(dose.max, 30) : 12; rest = 90; }
+    else if (settings.goal === "endurance" || settings.goal === "conditioning" || settings.goal === "fatloss") { reps = dose.kind === "reps" ? Math.min(dose.max, 30) : Math.min(dose.max, 45); rest = 40; }
+    else { reps = dose.kind === "reps" ? dose.min : Math.min(dose.max, 30); rest = 30; }
+    return { exercise: id, sets: settings.goal === "mobility" || settings.goal === "return" ? Math.min(sets, 2) : sets, reps, rest, unit: dose.kind === "time" ? "seconds" : "reps" };
+  });
+  const estimate = Math.round(items.reduce((sum, item) => sum + item.sets * (item.unit === "seconds" ? item.reps : 35 + item.rest), 0) / 60) + 6;
+  return { warmup, items, cooldown, minutes: Math.max(10, Math.min(estimate, 180)) };
+}
+function aiBuildProgram(settings, totalDays) {
+  const weekCount = totalDays === 7 ? 1 : totalDays === 30 ? 4 : totalDays === 60 ? 8 : 12;
+  const offsets = Array.from({ length: settings.daysPerWeek }, (_, i) => Math.floor(i * 7 / settings.daysPerWeek));
+  const weeks = [];
+  let cursor = 0;
+  for (let week = 0; week < weekCount; week++) {
+    const sessions = offsets.map((weekday) => {
+      const session = aiBuildSession(settings, week, cursor);
+      cursor += 1;
+      return { weekday, ...session };
+    });
+    weeks.push({ week: week + 1, sessions });
+  }
+  return { goal: settings.goal, level: settings.level, inventory: settings.inventory, daysPerWeek: settings.daysPerWeek, sessionMinutes: settings.minutes, totalDays, weeks, adjustments: [] };
+}
+function aiFlattenSessions(program) {
+  return (program.weeks ?? []).flatMap((week) => (week.sessions ?? []).map((session) => ({ week: week.week, ...session })));
+}
+function aiSafetyReply(kind, locale) {
+  const replies = {
+    pain: ["Зупиніть тренування, якщо відчуваєте гострий або різкий біль, і не тренуйтеся через біль. Я не можу встановити діагноз. Якщо біль сильний, тривалий або є набряк/оніміння — зверніться до лікаря. Коли стане легше, можу скласти заняття на відновлення та мобільність.", "Stop training if you feel acute or sharp pain, and do not train through pain. I cannot diagnose. If the pain is severe, persistent, or there is swelling/numbness, see a doctor. When it eases, I can build a recovery and mobility session.", "Остановите тренировку при острой или резкой боли и не тренируйтесь через боль. Я не могу поставить диагноз. При сильной или длительной боли, отёке или онемении обратитесь к врачу. Когда станет легче, я составлю занятие на восстановление и мобильность.", "若感到劇烈或尖銳疼痛，請停止訓練，不要忍痛進行。我無法診斷。若疼痛嚴重、持續，或有腫脹/麻木，請就醫。狀況緩解後，我可以為您安排恢復與活動度訓練。"],
+    crisis: ["Ваша безпека найважливіша. Якщо вам зараз загрожує небезпека, зателефонуйте до місцевої екстреної служби або довіреній людині просто зараз. Я спортивний асистент і не можу надати кризову допомогу, але я поруч із вами у цьому застосунку.", "Your safety matters most. If you are in immediate danger, call your local emergency service or a trusted person right now. I am a sports assistant and cannot provide crisis help, but I am here with you in this app.", "Ваша безопасность важнее всего. Если вам угрожает опасность, позвоните в местную экстренную службу или доверенному человеку прямо сейчас. Я спортивный ассистент и не могу оказать кризисную помощь, но я рядом с вами в этом приложении.", "您的安全最重要。若您處於立即危險中，請現在就撥打當地緊急電話或聯絡信任的人。我是運動助手，無法提供危機協助，但我會在應用程式中陪伴您。"],
+    extreme: ["Я не рекомендую екстремальні дієти чи голодування: вони шкодять здоров’ю та результатам. Для поступового зниження ваги дорослим безпечніше поєднувати регулярні тренування, повноцінне харчування та сон, а перед зміною режиму варто проконсультуватися з лікарем.", "I do not recommend extreme diets or fasting: they harm health and performance. For gradual weight loss, adults are safer combining regular training, adequate nutrition and sleep, and should consult a doctor before changing their regime.", "Я не рекомендую экстремальные диеты и голодание: они вредят здоровью и результатам. Для постепенного снижения веса взрослым безопаснее сочетать регулярные тренировки, полноценное питание и сон, а перед сменой режима стоит проконсультироваться с врачом.", "我不建議極端節食或斷食：它們會損害健康與表現。成人若想逐步減重，較安全的做法是結合規律訓練、充足營養與睡眠，並在改變飲食前先諮詢醫師。"]
+  };
+  return local(replies[kind], locale);
+}
+function aiSanitizeOutput(value) {
+  if (typeof value !== "string") return null;
+  const clean = value.replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim().slice(0, 2400);
+  if (clean.length < 2) return null;
+  const lower = clean.toLowerCase();
+  if (aiBannedOutput.some((phrase) => lower.includes(phrase))) return null;
+  return clean;
+}
+function aiRulesReply(intent, data, locale) {
+  const t = (arr) => local(arr, locale);
+  if (intent === "today") {
+    const names = (data.today?.items ?? []).map((item) => local(aiExerciseById.get(item.exercise)?.name ?? [item.exercise], locale) + " " + item.sets + "×" + item.reps + (item.unit === "seconds" ? t(["с", "s", "с", "秒"]) : ""));
+    return t([`Сьогоднішнє тренування (${data.today?.minutes ?? 30} хв): ${names.join(", ")}. Почніть із розминки, між підходами тримайте вказаний відпочинок і завершіть розтягуванням. Якщо відчуєте гострий біль — зупиніться.`, `Today's workout (${data.today?.minutes ?? 30} min): ${names.join(", ")}. Warm up first, take the listed rest between sets, and finish with stretching. If you feel sharp pain, stop.`, `Тренировка на сегодня (${data.today?.minutes ?? 30} мин): ${names.join(", ")}. Начните с разминки, соблюдайте указанный отдых между подходами и завершите растяжкой. При острой боли остановитесь.`, `今日訓練（${data.today?.minutes ?? 30} 分鐘）：${names.join(", ")}。先熱身、依標示休息，最後伸展。若感到劇烈疼痛，請停止。`]);
+  }
+  if (intent === "progress") {
+    return t([`Ваша динаміка: за 7 днів ${data.progress.sessions7} тренувань, за 30 днів — ${data.progress.sessions30}, усього хвилин за 30 днів: ${data.progress.minutes30}. ${data.progress.recentSessions >= data.settings.daysPerWeek ? "Регулярність тижня виконана." : "Цього тижня ще є місце для наступного заняття за планом."} Навантаження збільшуйте поступово, лише коли попередні тренування даються впевнено.`, `Your trend: ${data.progress.sessions7} sessions in 7 days, ${data.progress.sessions30} in 30 days, ${data.progress.minutes30} minutes in 30 days. ${data.progress.recentSessions >= data.settings.daysPerWeek ? "This week’s regularity target is met." : "There is still room for the next planned session this week."} Increase load gradually, only when previous sessions feel confident.`, `Ваша динамика: за 7 дней ${data.progress.sessions7} тренировок, за 30 дней — ${data.progress.sessions30}, всего минут за 30 дней: ${data.progress.minutes30}. ${data.progress.recentSessions >= data.settings.daysPerWeek ? "Регулярность недели выполнена." : "На этой неделе ещё есть место для следующего занятия по плану."} Увеличивайте нагрузку постепенно, когда предыдущие тренировки даются уверенно.`, `您的進展：7 天內 ${data.progress.sessions7} 次訓練，30 天內 ${data.progress.sessions30} 次，共 ${data.progress.minutes30} 分鐘。${data.progress.recentSessions >= data.settings.daysPerWeek ? "本週的規律目標已達成。" : "本週仍可依計畫再安排一次訓練。"} 當先前訓練能穩定完成時，再逐步增加負荷。`]);
+  }
+  if (intent === "recovery") {
+    const level = data.recovery.recommendation;
+    const advice = {
+      rest: ["Сьогодні краще відпочити або зробити дуже легку прогулянку й мобільність. Навантаження цього тижня високе, а самопочуття низьке — відновлення зараз важливіше за рекорд.", "Rest today or take a very light walk and mobility work. This week’s load is high and you feel low — recovery matters more than records now.", "Сегодня лучше отдохнуть или сделать лёгкую прогулку и мобильность. Нагрузка недели высокая, а самочувствие низкое — восстановление сейчас важнее рекордов.", "今天最好休息，或輕鬆散步與活動度訓練。本週負荷較高而您感覺不佳——此時恢復比紀錄更重要。"],
+      light: ["Сьогодні — легше заняття: розминка, мобільність і вправи з меншою кількістю підходів. Повноцінне навантаження повернемо, коли самопочуття покращиться.", "Go lighter today: warm-up, mobility and fewer sets. We will restore full load when you feel better.", "Сегодня — более лёгкое занятие: разминка, мобильность и меньше подходов. Полную нагрузку вернём, когда самочувствие улучшится.", "今天安排較輕的訓練：熱身、活動度與較少組數。感覺變好後再恢復完整負荷。"],
+      full: ["Самопочуття та навантаження дозволяють тренуватися за планом. Зберігайте техніку, пийте воду і залишайте запас на останніх повтореннях.", "Your condition and load allow training as planned. Keep your technique, hydrate, and leave a couple of repetitions in reserve.", "Самочувствие и нагрузка позволяют тренироваться по плану. Сохраняйте технику, пейте воду и оставляйте запас на последних повторениях.", "您的狀態與負荷允許依照計畫訓練。保持技巧、補充水分，最後幾下留些餘力。"]
+    };
+    return t(advice[level] ?? advice.full);
+  }
+  if (intent === "equipment") {
+    const names = exercises.filter((item) => item.inventory === "none").slice(0, 5).map((item) => local(item.name, locale));
+    return t([`Без обладнання можливе повноцінне тренування. Базовий набір: ${names.join(", ")}. У розділі ZERO EQUIPMENT є готові комплекси лише з власною вагою і пляшками води.`, `A full workout is possible with no equipment. A basic set: ${names.join(", ")}. ZERO EQUIPMENT has ready circuits using only bodyweight and water bottles.`, `Без оборудования возможна полноценная тренировка. Базовый набор: ${names.join(", ")}. В разделе ZERO EQUIPMENT есть готовые комплексы только с собственным весом и бутылками воды.`, `沒有器材也能完整訓練。基本組合：${names.join(", ")}。ZERO EQUIPMENT 有僅用自體重量與水瓶的現成訓練組合。`]);
+  }
+  if (intent === "increase") {
+    const ok = data.recovery.recommendation === "full" && data.progress.sessions7 <= data.settings.daysPerWeek + 1;
+    return t(ok ? [`Так, можна обережно збільшити: наступного тижня додайте 1 підхід до основної вправи або невелику кількість повторень — не все одразу. Якщо техніка погіршується або з’явиться біль, поверніться до попереднього обсягу.`, `Yes, a careful increase is reasonable: next week add 1 set to a main exercise or a few repetitions — not everything at once. If technique breaks down or pain appears, return to the previous volume.`, `Да, можно осторожно увеличить: на следующей неделе добавьте 1 подход к основному упражнению или немного повторений — не всё сразу. Если техника ухудшается или появляется боль, вернитесь к прежнему объёму.`, `可以小心增加：下週為主要動作多加 1 組或少量次數——不要一次全加。若技巧變差或出現疼痛，請回到先前強度。`] : [`Зараз не збільшуйте: спочатку стабілізуйте самопочуття та регулярність цього тижня. Коли тренування стануть впевненими, додамо лише один невеликий крок на наступному тижні.`, `Do not increase right now: first stabilize how you feel and this week’s regularity. When sessions feel confident, we will add just one small step next week.`, `Сейчас не увеличивайте: сначала стабилизируйте самочувствие и регулярность недели. Когда тренировки станут уверенными, добавим один небольшой шаг на следующей неделе.`, `目前先不要增加：先穩定狀態與本週規律。等訓練變得穩定後，下週再只小步增加。`]);
+  }
+  if (intent === "coachprogram") {
+    return t([`Я бачу активну програму вашого тренера й не змінюю її самовільно. Покажу виконання, пропуски та динаміку і передам звіт із вашої згоди. Скажіть, який період проаналізувати.`, `I see your coach’s active program and will not change it on my own. I can show completion, misses and trends, and share a report with your consent. Tell me which period to analyze.`, `Я вижу активную программу тренера и не меняю её самостоятельно. Покажу выполнение, пропуски и динамику и передам отчёт с вашего согласия. Скажите, какой период проанализировать.`, `我看到您教練的現行計畫，不會擅自更改。我可以顯示完成情況、缺課與趨勢，並在您同意下分享報告。請告訴我要分析哪段期間。`]);
+  }
+  const modeText = data.mode === "coach"
+    ? t(["Режим COACH ASSISTANT: аналізуватиму виконання програми тренера та готуватиму звіти — саму програму не змінюю.", "COACH ASSISTANT mode: I analyze your coach program completion and prepare reports — I do not change the program itself.", "Режим COACH ASSISTANT: буду анализировать выполнение программы тренера и готовить отчёты — саму программу не меняю.", "COACH ASSISTANT 模式：我會分析教練計畫的執行情況並準備報告——不會更動計畫本身。"])
+    : t(["Режим AUTONOMOUS COACH: самостійно будую програми під вашу мету та інвентар і адаптую їх за результатами.", "AUTONOMOUS COACH mode: I build programs for your goal and equipment and adapt them from your results.", "Режим AUTONOMOUS COACH: самостоятельно строю программы под вашу цель и инвентарь и адаптирую их по результатам.", "AUTONOMOUS COACH 模式：我會依您的目標與器材自行設計並調整計畫。"]);
+  return modeText + " " + t([`За 30 днів у вас ${data.progress.sessions30} тренувань. Можу скласти тренування на сьогодні, проаналізувати прогрес або підібрати вправи під ваш інвентар — запитайте звичайним реченням.`, `You have ${data.progress.sessions30} sessions in 30 days. I can build today’s workout, analyze your progress, or pick exercises for your equipment — just ask in your own words.`, `За 30 дней у вас ${data.progress.sessions30} тренировок. Могу составить тренировку на сегодня, проанализировать прогресс или подобрать упражнения под ваш инвентарь — спросите обычным предложением.`, `您 30 天內有 ${data.progress.sessions30} 次訓練。我可以安排今日訓練、分析進展或依器材挑選動作——請直接用您的話詢問。`]);
+}
+function aiIntent(message) {
+  const value = message.toLowerCase();
+  if (/(тренування на сьогодні|тренировк.*сегодня|workout today|今日.*訓練|今天.*训练)/.test(value)) return "today";
+  if (/(прогрес|прогресс|аналіз|анализ|progress|analyze|進展|分析)/.test(value)) return "progress";
+  if (/(важко|втом|устал|тяжело|tired|recovery|восстанов|віднов|恢復|累)/.test(value)) return "recovery";
+  if (/(без обладнання|без инвентаря|no equipment|without equipment|沒有器材|免器材|没有器械)/.test(value)) return "equipment";
+  if (/(збільш|увелич|increase|增加負荷|加量)/.test(value)) return "increase";
+  return "general";
+}
+async function ironAi({ db, account, path, method, read, cloudAI, cloudAIDailyLimit }) {
+  if (!path.startsWith("/api/v1/ai/")) return;
+  if (!account) return fail("unauthorized", 401);
+  const user = account.id;
+  const role = account.role;
+  const globalLimit = /^(?:[1-9]|[1-9][0-9]|100)$/.test(cloudAIDailyLimit ?? "") ? Number(cloudAIDailyLimit) : 100;
+  const userLimit = 30;
+  const utcReset = (Math.floor(Date.now() / 864e5) + 1) * 864e5;
+  async function aiStatus() {
+    if (!cloudAI) return { available: false, provider: "workers-ai", model: aiChatModels[0], dailyLimitUser: userLimit, usedTodayUser: 0, note: "no_binding" };
+    const [usedUser, usedGlobal] = await Promise.all([aiUsed(db, "ai:user:" + user), aiUsed(db, "ai:global")]);
+    const available = usedUser < userLimit && usedGlobal < globalLimit;
+    return { available, provider: "workers-ai", model: aiChatModels[0], dailyLimitUser: userLimit, usedTodayUser: usedUser, dailyLimitGlobal: globalLimit, usedTodayGlobal: usedGlobal, note: available ? "ok" : usedUser >= userLimit ? "user_limit" : "global_limit" };
+  }
+  async function activeAssignment() {
+    return db.prepare(`SELECT a.id,a.title,a.items FROM plan_assignments a JOIN rooms r ON r.id=a.room_id AND r.owner_id=a.coach_id JOIN room_members m ON m.room_id=a.room_id AND m.user_id=a.athlete_id WHERE a.athlete_id=? ORDER BY a.created_at DESC,a.id LIMIT 1`).bind(user).first();
+  }
+  async function settings() {
+    const [row, athlete] = await db.batch([
+      db.prepare("SELECT * FROM ai_profiles WHERE user_id=?").bind(user),
+      db.prepare("SELECT goal,level,equipment FROM athlete_profiles WHERE user_id=?").bind(user)
+    ]);
+    const view = aiSettingsView(row.results[0] ?? null, athlete.results[0] ?? null);
+    return { view, athleteProfile: athlete.results[0] ?? null, row: row.results[0] ?? null };
+  }
+  async function progressData() {
+    const [days, sets30, habits7] = await db.batch([
+      db.prepare("SELECT completed_on day,SUM(minutes) minutes,COUNT(*) sessions FROM workouts WHERE user_id=? AND completed_on BETWEEN ? AND ? GROUP BY completed_on ORDER BY completed_on DESC").bind(user, dateOffset(-89), dateOffset(0)),
+      db.prepare("SELECT w.title,SUM(w.minutes) minutes,COUNT(*) sessions,COALESCE(SUM(CASE WHEN w.completed_on BETWEEN ? AND ? THEN 1 ELSE 0 END),0) sessions7,COALESCE(SUM(CASE WHEN w.completed_on BETWEEN ? AND ? THEN 1 ELSE 0 END),0) sessions30 FROM workouts w WHERE w.user_id=? GROUP BY w.id").bind(dateOffset(-6), dateOffset(0), dateOffset(-29), dateOffset(0), user),
+      db.prepare("SELECT COUNT(*) done FROM habit_days h JOIN habits hb ON hb.id=h.habit_id WHERE hb.user_id=? AND h.day BETWEEN ? AND ?").bind(user, dateOffset(-6), dateOffset(0))
+    ]);
+    const dayRows = days.results ?? [];
+    const recent = dayRows.filter((row) => row.day >= dateOffset(-29)).reduce((sum, row) => sum + (row.sessions ?? 0), 0);
+    const minutes30 = dayRows.filter((row) => row.day >= dateOffset(-29)).reduce((sum, row) => sum + (row.minutes ?? 0), 0);
+    const sessions7 = dayRows.filter((row) => row.day >= dateOffset(-6)).reduce((sum, row) => sum + (row.sessions ?? 0), 0);
+    let streak = 0;
+    const daySet = new Set(dayRows.map((row) => row.day));
+    let cursorDate = daySet.has(dateOffset(0)) ? 0 : 1;
+    while (daySet.has(dateOffset(-cursorDate))) { streak++; cursorDate++; }
+    const prs = await db.prepare("SELECT s.exercise_id exercise,SUM(s.reps) reps,MAX(s.reps) maxReps FROM workout_sets s JOIN workouts w ON w.id=s.workout_id WHERE w.user_id=? GROUP BY s.exercise_id ORDER BY MAX(s.reps) DESC LIMIT 5").bind(user).all();
+    return { days: dayRows, sessions7, sessions30: recent, minutes30, streak, recentSessions: sessions7, habitsDone7: habits7.results[0]?.done ?? 0, personalRecords: (prs.results ?? []).map((row) => ({ exercise: row.exercise, maxReps: row.maxReps, totalReps: row.reps })) };
+  }
+  async function recoveryData() {
+    const progress = await progressData();
+    const checkin = await db.prepare("SELECT * FROM ai_checkins WHERE user_id=? ORDER BY day DESC,created_at DESC LIMIT 1").bind(user).first();
+    const loadHigh = progress.sessions7 >= 5 || progress.minutes30 >= 300;
+    const feelLow = (checkin?.wellbeing ?? 3) <= 2 || (checkin?.soreness ?? 0) >= 2;
+    const recommendation = feelLow && loadHigh ? "rest" : feelLow || loadHigh ? "light" : "full";
+    return { recommendation, sessions7: progress.sessions7, minutes30: progress.minutes30, wellbeing: checkin?.wellbeing ?? null, soreness: checkin?.soreness ?? 0, sleepMinutes: checkin?.sleep_minutes ?? null, habitsDone7: progress.habitsDone7 };
+  }
+  async function activeProgramRow() {
+    return db.prepare("SELECT * FROM ai_programs WHERE user_id=? AND status='active' ORDER BY created_at DESC LIMIT 1").bind(user).first();
+  }
+  async function todaySession(currentSettings) {
+    const assignment = role === "athlete" ? await activeAssignment() : null;
+    if (assignment) {
+      const done = await db.prepare("SELECT COUNT(*) count FROM workouts WHERE user_id=? AND source_id=?").bind(user, assignment.id).first();
+      return { source: "coach", assignment: { id: assignment.id, title: assignment.title, plannedItems: JSON.parse(assignment.items).length, doneSessions: done?.count ?? 0 } };
+    }
+    const row = await activeProgramRow();
+    if (row) {
+      const program = JSON.parse(row.plan_json);
+      const done = await db.prepare("SELECT COUNT(*) count FROM workouts WHERE user_id=? AND source_id=?").bind(user, row.id).first();
+      const sessions = aiFlattenSessions(program);
+      const next = sessions[(done?.count ?? 0) % Math.max(1, sessions.length)];
+      return { source: "program", programId: row.id, title: row.title, ...next };
+    }
+    const session = aiBuildSession(currentSettings.view, 0, 0);
+    return { source: "generated", ...session };
+  }
+  if (path === "/api/v1/ai/status" && method === "GET") {
+    return json({ status: await aiStatus(), mode: role === "athlete" ? (await activeAssignment() ? "coach" : "autonomous") : "coach" });
+  }
+  if (role !== "athlete") {
+    if (path === "/api/v1/ai/overview" && method === "GET") return json({ mode: "coach", role, status: await aiStatus() });
+    return fail("role", 403);
+  }
+  if (path === "/api/v1/ai/overview" && method === "GET") {
+    const current = await settings();
+    const assignment = await activeAssignment();
+    const programRow = await activeProgramRow();
+    const program = programRow ? JSON.parse(programRow.plan_json) : null;
+    return json({
+      mode: assignment ? "coach" : "autonomous",
+      settings: current.view,
+      athleteProfile: current.athleteProfile,
+      age: aiAgeYears(current.view),
+      coachProgram: assignment ? { id: assignment.id, title: assignment.title, items: JSON.parse(assignment.items) } : null,
+      program: programRow ? { id: programRow.id, title: programRow.title, goal: programRow.goal, totalDays: programRow.total_days, createdAt: programRow.created_at, plan: program } : null,
+      today: await todaySession(current),
+      progress: await progressData(),
+      recovery: await recoveryData(),
+      status: await aiStatus()
+    });
+  }
+  if (path === "/api/v1/ai/settings" && method === "PUT") {
+    const input = await read();
+    const goal = text(input.goal), level = text(input.level);
+    const inventory = Array.isArray(input.inventory) ? [...new Set(input.inventory.filter((item) => aiInventories.includes(item)))] : null;
+    const limitations = text(input.limitations);
+    const daysPerWeek = input.daysPerWeek, minutes = input.minutes;
+    const birthYear = input.birthYear === null || input.birthYear === void 0 ? null : input.birthYear;
+    if (!aiGoals.includes(goal) || !aiLevels.includes(level) || !inventory || !inventory.length || limitations.length > 500 || !whole(daysPerWeek, 1, 7) || !whole(minutes, 10, 180) || (birthYear !== null && !whole(birthYear, 1920, 2026))) return fail("invalid", 400);
+    if (goal === "fatloss") {
+      const age = birthYear ? new Date().getUTCFullYear() - birthYear : null;
+      if (age === null || age < 18) return fail("age_required", 403);
+    }
+    await db.prepare("INSERT INTO ai_profiles(user_id,goal,level,inventory,limitations,days_per_week,minutes,birth_year,share_progress,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET goal=excluded.goal,level=excluded.level,inventory=excluded.inventory,limitations=excluded.limitations,days_per_week=excluded.days_per_week,minutes=excluded.minutes,birth_year=excluded.birth_year,share_progress=excluded.share_progress,updated_at=excluded.updated_at").bind(user, goal, level, JSON.stringify(inventory), limitations, daysPerWeek, minutes, birthYear, input.shareProgress === true ? 1 : 0, Date.now()).run();
+    return json({ settings: aiSettingsView({ goal, level, inventory: JSON.stringify(inventory), limitations, days_per_week: daysPerWeek, minutes, birth_year: birthYear, share_progress: input.shareProgress === true ? 1 : 0 }, null) });
+  }
+  if (path === "/api/v1/ai/recovery" && method === "POST") {
+    const input = await read();
+    const wellbeing = input.wellbeing, sleepMinutes = input.sleepMinutes ?? null, soreness = input.soreness ?? 0;
+    if (!whole(wellbeing, 1, 5) || !whole(soreness, 0, 3) || (sleepMinutes !== null && !whole(sleepMinutes, 0, 1440))) return fail("invalid", 400);
+    const dayValue = dateOffset(0);
+    await db.prepare("INSERT INTO ai_checkins VALUES (?,?,?,?,?,?,?)").bind(crypto.randomUUID(), user, dayValue, wellbeing, sleepMinutes, soreness, Date.now()).run();
+    return json({ recovery: await recoveryData() });
+  }
+  if (path === "/api/v1/ai/program" && method === "GET") {
+    const row = await activeProgramRow();
+    return json({ program: row ? { id: row.id, title: row.title, goal: row.goal, totalDays: row.total_days, createdAt: row.created_at, plan: JSON.parse(row.plan_json) } : null });
+  }
+  if (path === "/api/v1/ai/program" && method === "POST") {
+    const input = await read();
+    const totalDays = input.days;
+    if (![7, 30, 60, 90].includes(totalDays)) return fail("invalid", 400);
+    if (await activeAssignment()) return fail("coach_program_active", 409);
+    const current = await settings();
+    const view = { ...current.view, goal: aiGoals.includes(input.goal) ? input.goal : current.view.goal };
+    if (view.goal === "fatloss") {
+      const age = aiAgeYears(view);
+      if (age === null || age < 18) return fail("age_required", 403);
+    }
+    if (input.level && aiLevels.includes(input.level)) view.level = input.level;
+    const plan = aiBuildProgram(view, totalDays);
+    const title = text(input.title).slice(0, 120) || ("IRON AI · " + totalDays + "d");
+    await db.prepare("UPDATE ai_programs SET status='archived' WHERE user_id=? AND status='active'").bind(user).run();
+    const id = crypto.randomUUID();
+    await db.prepare("INSERT INTO ai_programs(id,user_id,title,goal,total_days,plan_json,status,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(id, user, title, view.goal, totalDays, JSON.stringify(plan), "active", Date.now()).run();
+    return json({ program: { id, title, goal: view.goal, totalDays, plan } }, 201);
+  }
+  if (path === "/api/v1/ai/program/complete" && method === "POST") {
+    const input = await read();
+    if (!day(input.date) || !whole(input.minutes, 1, 600) || !whole(input.exertion, 1, 10)) return fail("invalid", 400);
+    const row = await activeProgramRow();
+    if (!row || (input.programId && input.programId !== row.id)) return fail("missing", 404);
+    const workoutId = crypto.randomUUID();
+    await db.prepare("INSERT INTO workouts VALUES (?,?,?,?,?,?,?)").bind(workoutId, user, row.title, input.minutes, input.date, Date.now(), row.id).run();
+    const action = input.exertion >= 8 ? "deload_next" : input.exertion <= 4 ? "progress_next" : "hold";
+    const plan = JSON.parse(row.plan_json);
+    plan.adjustments = [...(plan.adjustments ?? []), { date: input.date, exertion: input.exertion, fatigue: whole(input.fatigue, 0, 3) ? input.fatigue : 0, action }];
+    await db.prepare("UPDATE ai_programs SET plan_json=? WHERE id=? AND user_id=?").bind(JSON.stringify(plan), row.id, user).run();
+    return json({ ok: true, workoutId, adjustment: action, program: { id: row.id, title: row.title, plan } }, 201);
+  }
+  if (path === "/api/v1/ai/chats" && method === "GET") {
+    const { results } = await db.prepare("SELECT id,title,created_at,updated_at FROM ai_chats WHERE user_id=? ORDER BY updated_at DESC LIMIT 50").bind(user).all();
+    return json({ chats: results });
+  }
+  const chatMatch = path.match(/^\/api\/v1\/ai\/chats\/([a-f0-9-]{36})$/);
+  if (chatMatch && method === "GET") {
+    const chat = await db.prepare("SELECT id,title FROM ai_chats WHERE id=? AND user_id=?").bind(chatMatch[1], user).first();
+    if (!chat) return fail("missing", 404);
+    const { results } = await db.prepare("SELECT id,role,content,created_at FROM ai_messages WHERE chat_id=? AND user_id=? ORDER BY created_at,id LIMIT 200").bind(chatMatch[1], user).all();
+    return json({ chat, messages: results });
+  }
+  if (chatMatch && method === "DELETE") {
+    const result = await db.prepare("DELETE FROM ai_chats WHERE id=? AND user_id=?").bind(chatMatch[1], user).run();
+    return result.meta.changes ? json({ ok: true }) : fail("missing", 404);
+  }
+  if (path === "/api/v1/ai/data" && method === "DELETE") {
+    await db.batch([
+      db.prepare("DELETE FROM ai_messages WHERE user_id=?").bind(user),
+      db.prepare("DELETE FROM ai_chats WHERE user_id=?").bind(user),
+      db.prepare("DELETE FROM ai_programs WHERE user_id=?").bind(user),
+      db.prepare("DELETE FROM ai_checkins WHERE user_id=?").bind(user),
+      db.prepare("DELETE FROM ai_profiles WHERE user_id=?").bind(user)
+    ]);
+    return json({ ok: true });
+  }
+  if (path === "/api/v1/ai/chat" && method === "POST") {
+    const input = await read();
+    const message = text(input.message).slice(0, 2000);
+    if (!message) return fail("invalid", 400);
+    const locale = locales.includes(input.locale) ? input.locale : "uk";
+    const current = await settings();
+    const progress = await progressData();
+    const recovery = await recoveryData();
+    const assignment = await activeAssignment();
+    const today = await todaySession(current);
+    const data = { mode: assignment ? "coach" : "autonomous", settings: current.view, progress, recovery, today };
+    const lower = message.toLowerCase();
+    let reply = null, engine = "rules", safety = null;
+    if (aiCrisisWords.some((word) => lower.includes(word))) { reply = aiSafetyReply("crisis", locale); safety = "crisis"; }
+    else if (aiPainWords.some((word) => lower.includes(word))) { reply = aiSafetyReply("pain", locale); safety = "pain"; }
+    else if (aiExtremeWords.some((word) => lower.includes(word))) { reply = aiSafetyReply("extreme", locale); safety = "extreme"; }
+    else if (assignment && /(зміни|измени|change|改|перепиш|перепиши|нова програма тренера|coach program)/i.test(message) && /(програму|program|тренера|coach|教練|计划|計畫)/i.test(message)) { reply = aiRulesReply("coachprogram", data, locale); safety = "coach_program_protected"; }
+    let chatId = typeof input.chatId === "string" && /^[a-f0-9-]{36}$/.test(input.chatId) ? input.chatId : null;
+    if (!cloudAI || reply) { reply ??= aiRulesReply(aiIntent(message), data, locale); }
+    else {
+      const permitted = await aiReserve(db, "ai:user:" + user, userLimit, utcReset) && await aiReserve(db, "ai:global", globalLimit, utcReset);
+      if (permitted) {
+        const contextSummary = {
+          mode: data.mode, goal: current.view.goal, level: current.view.level, inventory: current.view.inventory,
+          limitations: current.view.limitations || undefined,
+          sessions7: progress.sessions7, sessions30: progress.sessions30, minutes30: progress.minutes30, streak: progress.streak,
+          recovery: recovery.recommendation,
+          coachProgram: assignment ? { title: assignment.title, plannedItems: JSON.parse(assignment.items).length } : undefined,
+          todayWorkout: today.source !== "coach" ? (today.items ?? []).map((item) => item.exercise + " " + item.sets + "x" + item.reps) : undefined
+        };
+        const messages = [
+          { role: "system", content: "You are IRON AI, a personal sports coach inside the IRON FORCE app. " + "Answer in " + languages[locale] + ". Use only the facts in the provided context; never invent personal data. " + "You are not a doctor: never diagnose, never advise training through acute pain, never recommend extreme diets or rapid risky load increases. " + "If a coach program is active (mode coach), never propose changing it; only analyze completion and suggest reporting to the coach. " + "Keep the answer practical, concise (under 180 words), sports-focused, and end with one concrete next step or question." },
+          { role: "user", content: "Athlete context (JSON): " + JSON.stringify(contextSummary) + "\nAthlete message: " + message }
+        ];
+        for (const model of aiChatModels) {
+          try {
+            const result = await cloudAI.run(model, { messages, max_tokens: 650, temperature: 0.4 });
+            const candidate = aiSanitizeOutput(result?.response ?? result?.choices?.[0]?.message?.content);
+            if (candidate) { reply = candidate; engine = "model"; break; }
+          } catch { /* try next provider model, then deterministic rules */ }
+        }
+      }
+      reply ??= aiRulesReply(aiIntent(message), data, locale);
+    }
+    if (!chatId) {
+      const existing = await db.prepare("SELECT id FROM ai_chats WHERE user_id=? ORDER BY updated_at DESC LIMIT 1").bind(user).first();
+      chatId = existing?.id ?? crypto.randomUUID();
+      if (!existing) await db.prepare("INSERT INTO ai_chats VALUES (?,?,?,?,?)").bind(chatId, user, message.slice(0, 60), Date.now(), Date.now()).run();
+    } else {
+      const owned = await db.prepare("SELECT id FROM ai_chats WHERE id=? AND user_id=?").bind(chatId, user).first();
+      if (!owned) return fail("missing", 404);
+    }
+    const now = Date.now();
+    await db.batch([
+      db.prepare("INSERT INTO ai_messages VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), chatId, user, "user", message, now),
+      db.prepare("INSERT INTO ai_messages VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), chatId, user, "assistant", reply.slice(0, 4000), now + 1),
+      db.prepare("UPDATE ai_chats SET updated_at=? WHERE id=? AND user_id=?").bind(now + 1, chatId, user)
+    ]);
+    return json({ reply, engine, mode: data.mode, chatId, ...(safety ? { safety } : {}) });
+  }
+  return fail("missing", 404);
+}
+__name(ironAi, "ironAi");
+
 // ../../iron-force/server/training.ts
 var ids2 = new Set(exercises.map((item) => item.id));
 var goals = ["strength", "mobility", "conditioning"];
@@ -2012,7 +2403,7 @@ var worker_default = {
       const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: AI, cloudAIDailyLimit: IRON_AI_DAILY_LIMIT, geminiTrial: !requireAge && IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT };
       const juniorResponse = await juniorRoute(context, { enabled: juniorEnabled, required: requireAge });
       if (juniorResponse) return juniorResponse;
-      const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await level(context) ?? await training(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await community(context, url) ?? await admin(context);
+      const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await level(context) ?? await training(context) ?? await ironAi(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await community(context, url) ?? await admin(context);
       if (moduleResponse) return moduleResponse;
       if (path === "/api/v1/me" && method === "GET") return json2({ account: account || null });
       if (path === "/api/v1/workouts" && ["GET", "POST"].includes(method)) {
