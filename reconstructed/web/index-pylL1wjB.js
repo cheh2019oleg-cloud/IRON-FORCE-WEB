@@ -15017,12 +15017,7 @@ var et = w($e),
       `Твоя сила объединяет`,
       `你的力量凝聚人心`,
     ],
-    arenaText: [
-      `Події та спортивні виклики.`,
-      `Sporting events and challenges.`,
-      `События и спортивные вызовы.`,
-      `體育活動與挑戰。`,
-    ],
+    arenaFull:["Повноцінна спортивна змагальна платформа","Full sports competition platform","Полноценная спортивная соревновательная платформа","完整體育競賽平台"],arenaSlogan:["Твоя сила. Твої правила. Твоя перемога","Your strength. Your rules. Your victory","Твоя сила. Твои правила. Твоя победа","你的力量。你的規則。你的勝利"],arenaText:["IRON ARENA — спортивні змагання, турніри, марафони, індивідуальні та командні виклики. Бери участь, підтверджуй результати, встановлюй рекорди та здобувай спортивні досягнення","IRON ARENA — sports competitions, tournaments, marathons, individual and team challenges. Take part, verify results, set records and earn sports achievements","IRON ARENA — спортивные соревнования, турниры, марафоны, индивидуальные и командные вызовы. Участвуй, подтверждай результаты, устанавливай рекорды и получай спортивные достижения","IRON ARENA — 體育競賽、錦標賽、馬拉松、個人與團體挑戰。參與、驗證成績、創下紀錄並獲得體育成就"],
     ecoText: [
       `Спортивні ініціативи для довкілля.`,
       `Sports initiatives for the environment.`,
