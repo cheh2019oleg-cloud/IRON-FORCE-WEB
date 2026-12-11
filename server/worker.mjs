@@ -373,6 +373,8 @@ var strings = {
 
 
   athleteDetail: ["IRON ATHLETE \u2014 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u043b\u044c\u043d\u0438\u0439 \u0441\u043f\u043e\u0440\u0442\u0438\u0432\u043d\u0438\u0439 \u043a\u0430\u0431\u0456\u043d\u0435\u0442 \u0434\u043b\u044f \u043f\u043b\u0430\u043d\u0443\u0432\u0430\u043d\u043d\u044f \u0442\u0430 \u0432\u0438\u043a\u043e\u043d\u0430\u043d\u043d\u044f \u0442\u0440\u0435\u043d\u0443\u0432\u0430\u043d\u044c, \u0432\u0435\u0434\u0435\u043d\u043d\u044f \u0436\u0443\u0440\u043d\u0430\u043b\u0443, \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u044e \u0445\u0430\u0440\u0447\u0443\u0432\u0430\u043d\u043d\u044f, \u0430\u043d\u0430\u043b\u0456\u0437\u0443 \u043f\u0440\u043e\u0433\u0440\u0435\u0441\u0443 \u0442\u0430 \u0432\u0437\u0430\u0454\u043c\u043e\u0434\u0456\u0457 \u0437 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u043b\u044c\u043d\u0438\u043c \u0442\u0440\u0435\u043d\u0435\u0440\u043e\u043c \u0456 IRON AI", "IRON ATHLETE \u2014 your personal sports cabinet for planning and performing workouts, keeping a training log, tracking nutrition, analysing progress, and working with your coach and IRON AI", "IRON ATHLETE \u2014 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u043b\u044c\u043d\u044b\u0439 \u0441\u043f\u043e\u0440\u0442\u0438\u0432\u043d\u044b\u0439 \u043a\u0430\u0431\u0438\u043d\u0435\u0442 \u0434\u043b\u044f \u043f\u043b\u0430\u043d\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f \u0438 \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u044f \u0442\u0440\u0435\u043d\u0438\u0440\u043e\u0432\u043e\u043a, \u0432\u0435\u0434\u0435\u043d\u0438\u044f \u0436\u0443\u0440\u043d\u0430\u043b\u0430, \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u044f \u043f\u0438\u0442\u0430\u043d\u0438\u044f, \u0430\u043d\u0430\u043b\u0438\u0437\u0430 \u043f\u0440\u043e\u0433\u0440\u0435\u0441\u0441\u0430 \u0438 \u0432\u0437\u0430\u0438\u043c\u043e\u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044f \u0441 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u043b\u044c\u043d\u044b\u043c \u0442\u0440\u0435\u043d\u0435\u0440\u043e\u043c \u0438 IRON AI", "IRON ATHLETE \u2014 \u500b\u4eba\u904b\u52d5\u63a7\u5236\u53f0\uff1a\u898f\u5283\u8207\u57f7\u884c\u8a13\u7df4\u3001\u8a18\u9304\u65e5\u8a8c\u3001\u8ffd\u8e64\u71df\u990a\u3001\u5206\u6790\u9032\u5ea6\uff0c\u4e26\u8207\u500b\u4eba\u6559\u7df4\u53ca IRON AI \u5354\u4f5c"],
+
+  willDetail: ["IRON WILL — персональна система розвитку сили волі, подолання шкідливих звичок, формування корисних звичок та досягнення особистих цілей. Щоденник самоконтролю, календар дисципліни, персональні досягнення, аналітика та інтелектуальна підтримка IRON AI", "IRON WILL — a personal system for building willpower, overcoming harmful habits, forming helpful habits and reaching personal goals. Self-control diary, discipline calendar, personal achievements, analytics and intelligent IRON AI support", "IRON WILL — персональная система развития силы воли, преодоления вредных привычек, формирования полезных привычек и достижения личных целей. Дневник самоконтроля, календарь дисциплины, персональные достижения, аналитика и интеллектуальная поддержка IRON AI", "IRON WILL —— 個人意志力發展系統，克服有害習慣、建立有益習慣並達成個人目標。自我控制日記、紀律行事曆、個人成就、分析與 IRON AI 智慧支援"],
   sample: ["\u041F\u0440\u0438\u043A\u043B\u0430\u0434", "Example", "\u041F\u0440\u0438\u043C\u0435\u0440", "\u7BC4\u4F8B"],
   coachDetail: ["\u0417\u0430\u043F\u043E\u0432\u043D\u0456\u0442\u044C \u043F\u0440\u043E\u0444\u0456\u043B\u044C \u0442\u0440\u0435\u043D\u0435\u0440\u0430 \u0442\u0430 \u0437\u0430\u043F\u0440\u043E\u0441\u0456\u0442\u044C \u0441\u0432\u043E\u044E \u043A\u043E\u043C\u0430\u043D\u0434\u0443 \u0434\u043E \u043F\u0440\u0438\u0432\u0430\u0442\u043D\u043E\u0457 \u043A\u0456\u043C\u043D\u0430\u0442\u0438.", "Set up your coach profile and invite your team to a private room.", "\u0417\u0430\u043F\u043E\u043B\u043D\u0438\u0442\u0435 \u043F\u0440\u043E\u0444\u0438\u043B\u044C \u0442\u0440\u0435\u043D\u0435\u0440\u0430 \u0438 \u043F\u0440\u0438\u0433\u043B\u0430\u0441\u0438\u0442\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u0443 \u0432 \u0437\u0430\u043A\u0440\u044B\u0442\u0443\u044E \u043A\u043E\u043C\u043D\u0430\u0442\u0443.", "\u5EFA\u7ACB\u6559\u7DF4\u500B\u4EBA\u8CC7\u6599\uFF0C\u4E26\u9080\u8ACB\u5718\u968A\u52A0\u5165\u79C1\u4EBA\u623F\u9593\u3002"],
   roomDetail: ["\u0421\u0442\u0432\u043E\u0440\u0456\u0442\u044C \u043F\u0440\u0438\u0432\u0430\u0442\u043D\u0443 \u043A\u0456\u043C\u043D\u0430\u0442\u0443 \u0437\u0456 \u0441\u0432\u043E\u0454\u044E \u043D\u0430\u0437\u0432\u043E\u044E \u0442\u0430 \u043E\u043F\u0438\u0441\u043E\u043C. \u0423\u0447\u0430\u0441\u043D\u0438\u043A\u0438 \u0434\u043E\u043B\u0443\u0447\u0430\u044E\u0442\u044C\u0441\u044F \u0437\u0430 \u043A\u043E\u0434\u043E\u043C.", "Create a private room with your own name and description. Members join with a code.", "\u0421\u043E\u0437\u0434\u0430\u0439\u0442\u0435 \u0437\u0430\u043A\u0440\u044B\u0442\u0443\u044E \u043A\u043E\u043C\u043D\u0430\u0442\u0443 \u0441\u043E \u0441\u0432\u043E\u0438\u043C \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435\u043C \u0438 \u043E\u043F\u0438\u0441\u0430\u043D\u0438\u0435\u043C. \u0423\u0447\u0430\u0441\u0442\u043D\u0438\u043A\u0438 \u043F\u0440\u0438\u0441\u043E\u0435\u0434\u0438\u043D\u044F\u044E\u0442\u0441\u044F \u043F\u043E \u043A\u043E\u0434\u0443.", "\u4EE5\u81EA\u8A02\u540D\u7A31\u8207\u4ECB\u7D39\u5EFA\u7ACB\u79C1\u4EBA\u623F\u9593\uFF0C\u6210\u54E1\u53EF\u7528\u4EE3\u78BC\u52A0\u5165\u3002"],
@@ -822,6 +824,302 @@ async function diary({ db, account, path, method, read }, url) {
   return fail("missing", 404);
 }
 __name(diary, "diary");
+
+// ../../iron-force/server/will.ts
+async function willCabinet({ db, account, path, method, read }, url) {
+  if (!path.startsWith("/api/v1/will/")) return;
+  if (!account) return fail("unauthorized", 401);
+  if (account.role !== "athlete") return fail("role", 403);
+  const user = account.id;
+  const today = new Date().toISOString().slice(0, 10);
+  const offsetDay = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+  const badCategories = ["smoking", "ecig", "nicotine", "alcohol", "energy", "gambling", "social", "phone", "sleep_bad", "procrastination", "custom"];
+  const goodCategories = ["training", "morning", "walks", "sleep", "water", "food", "reading", "learning", "planning", "rest", "development", "custom"];
+  const timeOk = (value) => value === null || value === undefined || (typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value));
+  const optInt = (value, min, max) => value === null || value === undefined ? null : whole(value, min, max) ? value : undefined;
+  const habitColumns = "id,user_id,title,created_at,kind,category,start_day,goal_text,initial_freq,mode,motivation,reminder_time,archived,cigarettes_per_day,price_per_pack_cents,cigarettes_per_pack,last_smoked_at,daily_target,target_unit";
+  const habitsWithDays = async () => {
+    const { results } = await db.prepare(`SELECT h.*,COALESCE((SELECT json_group_array(d.day) FROM habit_days d WHERE d.habit_id=h.id),'[]') days,
+      COALESCE((SELECT json_group_array(json_object('day',r.day,'note',r.note)) FROM will_relapses r WHERE r.habit_id=h.id),'[]') relapses
+      FROM habits h WHERE h.user_id=? ORDER BY h.archived,h.created_at,h.id`).bind(user).all();
+    return results.map((row) => ({ ...row, days: JSON.parse(row.days), relapses: JSON.parse(row.relapses) }));
+  };
+  const streaks = (days) => {
+    const set = new Set(days);
+    let current = 0;
+    let cursor = set.has(today) ? 0 : 1;
+    while (set.has(offsetDay(-cursor))) { current++; cursor++; }
+    let best = 0, run = 0, prev = null;
+    for (const day of [...set].sort()) {
+      run = prev !== null && Date.parse(day) - Date.parse(prev) === 864e5 ? run + 1 : 1;
+      if (run > best) best = run;
+      prev = day;
+    }
+    return { current, best };
+  };
+  const habitStats = (habit) => {
+    const { current, best } = streaks(habit.days);
+    const since = habit.start_day || today;
+    const windowStart = offsetDay(-29) > since ? offsetDay(-29) : since;
+    const inWindow = habit.days.filter((d) => d >= windowStart && d <= today).length;
+    const span = Math.max(1, Math.round((Date.parse(today) - Date.parse(windowStart)) / 864e5) + 1);
+    return { currentStreak: current, bestStreak: best, successDays: habit.days.length, percent30: Math.round((inWindow / span) * 100) };
+  };
+  const validateHabit = (input, base = {}) => {
+    const kind = input.kind ?? base.kind ?? "good";
+    const category = input.category ?? base.category ?? "custom";
+    const mode = input.mode ?? base.mode ?? (kind === "bad" ? "quit" : "build");
+    const allowed = kind === "bad" ? badCategories : kind === "good" ? goodCategories : null;
+    if (!allowed || !allowed.includes(category)) return null;
+    if (kind === "bad" && !["quit", "reduce"].includes(mode)) return null;
+    if (kind === "good" && mode !== "build") return null;
+    const title = text(input.title ?? base.title ?? "");
+    if (!title || title.length > 70) return null;
+    const startDay = input.startDay === undefined ? base.start_day ?? today : input.startDay;
+    if (!day(startDay)) return null;
+    const goalText = input.goalText === undefined ? (base.goal_text ?? "") : typeof input.goalText === "string" ? input.goalText.slice(0, 200) : null;
+    const motivation = input.motivation === undefined ? (base.motivation ?? "") : typeof input.motivation === "string" ? input.motivation.slice(0, 300) : null;
+    const reminderTime = input.reminderTime === undefined ? base.reminder_time ?? null : input.reminderTime;
+    if (goalText === null || motivation === null || !timeOk(reminderTime)) return null;
+    const initialFreq = input.initialFreq === undefined ? base.initial_freq ?? null : optInt(input.initialFreq, 0, 1000);
+    const cpd = input.cigarettesPerDay === undefined ? base.cigarettes_per_day ?? null : optInt(input.cigarettesPerDay, 0, 200);
+    const price = input.pricePerPackCents === undefined ? base.price_per_pack_cents ?? null : optInt(input.pricePerPackCents, 0, 1e6);
+    const perPack = input.cigarettesPerPack === undefined ? base.cigarettes_per_pack ?? null : optInt(input.cigarettesPerPack, 1, 100);
+    const dailyTarget = input.dailyTarget === undefined ? base.daily_target ?? null : optInt(input.dailyTarget, 1, 10000);
+    const lastSmokedAt = input.lastSmokedAt === undefined ? base.last_smoked_at ?? null : input.lastSmokedAt === null ? null : Number.isInteger(input.lastSmokedAt) && input.lastSmokedAt > 0 ? input.lastSmokedAt : undefined;
+    const targetUnit = input.targetUnit === undefined ? (base.target_unit ?? "") : typeof input.targetUnit === "string" ? input.targetUnit.slice(0, 20) : null;
+    const archived = input.archived === undefined ? base.archived ?? 0 : input.archived ? 1 : 0;
+    if ([initialFreq, cpd, price, perPack, dailyTarget, lastSmokedAt].includes(undefined) || targetUnit === null) return null;
+    return { title, kind, category, startDay, goalText, initialFreq, mode, motivation, reminderTime, archived, cpd, price, perPack, lastSmokedAt, dailyTarget, targetUnit };
+  };
+  const habitMatch = path.match(/^\/api\/v1\/will\/habits(?:\/([a-f0-9-]{36}))?(?:\/(relapse|smoke))?$/);
+  if (habitMatch) {
+    const [, id, action] = habitMatch;
+    if (method === "GET" && !id) return json({ habits: await habitsWithDays() });
+    if (method === "POST" && !id) {
+      const input = await read();
+      const v = validateHabit(input);
+      if (!v) return fail("invalid", 400);
+      const row = await db.prepare(`INSERT INTO habits (${habitColumns}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING ${habitColumns}`).bind(crypto.randomUUID(), user, v.title, Date.now(), v.kind, v.category, v.startDay, v.goalText, v.initialFreq, v.mode, v.motivation, v.reminderTime, v.archived, v.cpd, v.price, v.perPack, v.lastSmokedAt, v.dailyTarget, v.targetUnit).first();
+      return json({ habit: { ...row, days: [], relapses: [] } }, 201);
+    }
+    if (!id) return fail("missing", 404);
+    const current = await db.prepare(`SELECT ${habitColumns} FROM habits WHERE id=? AND user_id=?`).bind(id, user).first();
+    if (!current) return fail("missing", 404);
+    if (method === "PUT" && !action) {
+      const input = await read();
+      const v = validateHabit(input, current);
+      if (!v) return fail("invalid", 400);
+      const row = await db.prepare(`UPDATE habits SET title=?,kind=?,category=?,start_day=?,goal_text=?,initial_freq=?,mode=?,motivation=?,reminder_time=?,archived=?,cigarettes_per_day=?,price_per_pack_cents=?,cigarettes_per_pack=?,last_smoked_at=?,daily_target=?,target_unit=? WHERE id=? AND user_id=? RETURNING ${habitColumns}`).bind(v.title, v.kind, v.category, v.startDay, v.goalText, v.initialFreq, v.mode, v.motivation, v.reminderTime, v.archived, v.cpd, v.price, v.perPack, v.lastSmokedAt, v.dailyTarget, v.targetUnit, id, user).first();
+      return json({ habit: row });
+    }
+    if (method === "DELETE" && !action) {
+      const result = await db.prepare("DELETE FROM habits WHERE id=? AND user_id=?").bind(id, user).run();
+      return result.meta.changes ? json({ ok: true }) : fail("missing", 404);
+    }
+    if (method === "POST" && action === "relapse") {
+      if (current.kind !== "bad") return fail("invalid", 400);
+      const input = await read();
+      const relapseDay = input.date === undefined ? today : input.date;
+      const note = typeof input.note === "string" ? input.note.slice(0, 300) : "";
+      if (!day(relapseDay)) return fail("invalid", 400);
+      const row = await db.prepare("INSERT INTO will_relapses (id,habit_id,user_id,day,note,created_at) VALUES (?,?,?,?,?,?) RETURNING id,habit_id,day,note,created_at").bind(crypto.randomUUID(), id, user, relapseDay, note, Date.now()).first();
+      await db.prepare("DELETE FROM habit_days WHERE habit_id=? AND day=?").bind(id, relapseDay).run();
+      return json({ relapse: row }, 201);
+    }
+    if (method === "POST" && action === "smoke") {
+      const input = await read().catch(() => ({}));
+      const at = Number.isInteger(input?.at) && input.at > 0 ? input.at : Date.now();
+      const row = await db.prepare(`UPDATE habits SET last_smoked_at=? WHERE id=? AND user_id=? RETURNING ${habitColumns}`).bind(at, id, user).first();
+      return row ? json({ habit: row }) : fail("missing", 404);
+    }
+    return fail("missing", 404);
+  }
+  const diaryMatch = path.match(/^\/api\/v1\/will\/diary(?:\/([a-f0-9-]{36}))?$/);
+  if (diaryMatch) {
+    const id = diaryMatch[1];
+    const fields = (input) => {
+      const score = (value) => value === undefined ? undefined : value === null ? null : whole(value, 0, 100) ? value : "invalid";
+      const mood = score(input.mood), wellbeing = score(input.wellbeing), stress = score(input.stress), motivation = score(input.motivation), craving = score(input.craving);
+      const str = (value, max) => value === undefined || typeof value === "string" && value.length <= max ? value : "invalid";
+      const triggers = str(input.triggers, 500), notes = str(input.notes, 1500), wins = str(input.wins, 800), difficulties = str(input.difficulties, 800);
+      if ([mood, wellbeing, stress, motivation, craving, triggers, notes, wins, difficulties].includes("invalid")) return null;
+      return { mood, wellbeing, stress, motivation, craving, triggers, notes, wins, difficulties };
+    };
+    if (method === "GET" && !id) {
+      const requestedDay = url?.searchParams.get("day");
+      const query = (url?.searchParams.get("q") ?? "").trim();
+      if (requestedDay) {
+        if (!day(requestedDay)) return fail("invalid", 400);
+        const row = await db.prepare("SELECT * FROM will_diary_entries WHERE user_id=? AND day=?").bind(user, requestedDay).first();
+        return json({ entry: row ?? null });
+      }
+      if (query) {
+        const like = "%" + query.slice(0, 80) + "%";
+        const { results } = await db.prepare("SELECT * FROM will_diary_entries WHERE user_id=? AND (notes LIKE ? OR triggers LIKE ? OR wins LIKE ? OR difficulties LIKE ?) ORDER BY day DESC LIMIT 50").bind(user, like, like, like, like).all();
+        return json({ entries: results });
+      }
+      const { results } = await db.prepare("SELECT * FROM will_diary_entries WHERE user_id=? ORDER BY day DESC LIMIT 100").bind(user).all();
+      return json({ entries: results });
+    }
+    if (method === "POST" && !id) {
+      const input = await read();
+      const f = fields(input);
+      if (!f || !day(input.date)) return fail("invalid", 400);
+      const now = Date.now();
+      const row = await db.prepare(`INSERT INTO will_diary_entries (id,user_id,day,mood,wellbeing,stress,motivation,craving,triggers,notes,wins,difficulties,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,day) DO UPDATE SET mood=excluded.mood,wellbeing=excluded.wellbeing,stress=excluded.stress,motivation=excluded.motivation,craving=excluded.craving,triggers=excluded.triggers,notes=excluded.notes,wins=excluded.wins,difficulties=excluded.difficulties,updated_at=excluded.updated_at RETURNING *`)
+        .bind(crypto.randomUUID(), user, input.date, f.mood ?? null, f.wellbeing ?? null, f.stress ?? null, f.motivation ?? null, f.craving ?? null, f.triggers ?? "", f.notes ?? "", f.wins ?? "", f.difficulties ?? "", now, now).first();
+      return json({ entry: row }, 201);
+    }
+    if (!id) return fail("missing", 404);
+    if (method === "PUT") {
+      const input = await read();
+      const f = fields(input);
+      const current = await db.prepare("SELECT * FROM will_diary_entries WHERE id=? AND user_id=?").bind(id, user).first();
+      if (!current) return fail("missing", 404);
+      if (!f) return fail("invalid", 400);
+      const row = await db.prepare("UPDATE will_diary_entries SET mood=?,wellbeing=?,stress=?,motivation=?,craving=?,triggers=?,notes=?,wins=?,difficulties=?,updated_at=? WHERE id=? AND user_id=? RETURNING *")
+        .bind(f.mood === undefined ? current.mood : f.mood, f.wellbeing === undefined ? current.wellbeing : f.wellbeing, f.stress === undefined ? current.stress : f.stress, f.motivation === undefined ? current.motivation : f.motivation, f.craving === undefined ? current.craving : f.craving, f.triggers === undefined ? current.triggers : f.triggers, f.notes === undefined ? current.notes : f.notes, f.wins === undefined ? current.wins : f.wins, f.difficulties === undefined ? current.difficulties : f.difficulties, Date.now(), id, user).first();
+      return json({ entry: row });
+    }
+    if (method === "DELETE") {
+      const result = await db.prepare("DELETE FROM will_diary_entries WHERE id=? AND user_id=?").bind(id, user).run();
+      return result.meta.changes ? json({ ok: true }) : fail("missing", 404);
+    }
+    return fail("missing", 404);
+  }
+  const goalsMatch = path.match(/^\/api\/v1\/will\/goals(?:\/([a-f0-9-]{36}))?$/);
+  if (goalsMatch) {
+    const id = goalsMatch[1];
+    const cleanSteps = (value) => {
+      if (!Array.isArray(value) || value.length > 20) return null;
+      const steps = [];
+      for (const row of value) {
+        if (!row || typeof row.text !== "string" || !row.text.trim() || row.text.length > 120) return null;
+        steps.push({ text: row.text.trim(), done: row.done === true });
+      }
+      return steps;
+    };
+    const parseGoal = async (input, base) => {
+      const title = text(input.title ?? base?.title ?? "");
+      const periodDays = input.periodDays === undefined ? base?.period_days : input.periodDays;
+      const criteria = typeof (input.criteria ?? base?.criteria) === "string" ? (input.criteria ?? base?.criteria).slice(0, 500) : null;
+      const steps = input.steps === undefined ? (base ? JSON.parse(base.steps_json) : []) : cleanSteps(input.steps);
+      const status = input.status === undefined ? base?.status ?? "active" : input.status;
+      const linked = input.linkedHabitId === undefined ? base?.linked_habit_id ?? null : input.linkedHabitId;
+      if (!title || title.length > 120 || !whole(periodDays, 1, 3650) || criteria === null || steps === null || !["active", "paused", "done", "archived"].includes(status)) return null;
+      if (linked !== null && linked !== undefined) {
+        const owned = await db.prepare("SELECT 1 FROM habits WHERE id=? AND user_id=?").bind(linked, user).first();
+        if (!owned) return null;
+      }
+      return { title, periodDays, criteria, steps, status, linked: linked ?? null };
+    };
+    if (method === "GET" && !id) {
+      const { results } = await db.prepare("SELECT * FROM will_goals WHERE user_id=? ORDER BY created_at DESC,id").bind(user).all();
+      return json({ goals: results.map((row) => ({ ...row, steps: JSON.parse(row.steps_json) })) });
+    }
+    if (method === "POST" && !id) {
+      const input = await read();
+      const v = await parseGoal(input, null);
+      if (!v) return fail("invalid", 400);
+      const now = Date.now();
+      const row = await db.prepare("INSERT INTO will_goals (id,user_id,title,period_days,criteria,steps_json,linked_habit_id,status,start_day,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING *")
+        .bind(crypto.randomUUID(), user, v.title, v.periodDays, v.criteria, JSON.stringify(v.steps), v.linked, v.status, day(input.startDay) ? input.startDay : today, now, now).first();
+      return json({ goal: { ...row, steps: JSON.parse(row.steps_json) } }, 201);
+    }
+    if (!id) return fail("missing", 404);
+    const current = await db.prepare("SELECT * FROM will_goals WHERE id=? AND user_id=?").bind(id, user).first();
+    if (!current) return fail("missing", 404);
+    if (method === "PUT") {
+      const input = await read();
+      const v = await parseGoal(input, current);
+      if (!v) return fail("invalid", 400);
+      const row = await db.prepare("UPDATE will_goals SET title=?,period_days=?,criteria=?,steps_json=?,linked_habit_id=?,status=?,updated_at=? WHERE id=? AND user_id=? RETURNING *")
+        .bind(v.title, v.periodDays, v.criteria, JSON.stringify(v.steps), v.linked, v.status, Date.now(), id, user).first();
+      return json({ goal: { ...row, steps: JSON.parse(row.steps_json) } });
+    }
+    if (method === "DELETE") {
+      const result = await db.prepare("DELETE FROM will_goals WHERE id=? AND user_id=?").bind(id, user).run();
+      return result.meta.changes ? json({ ok: true }) : fail("missing", 404);
+    }
+    return fail("missing", 404);
+  }
+  if (path === "/api/v1/will/settings") {
+    if (method === "GET") {
+      const row = await db.prepare("SELECT ai_consent,diary_reminder,diary_reminder_time,goal_reminder,day_close_reminder FROM will_settings WHERE user_id=?").bind(user).first();
+      return json({ settings: row ?? { ai_consent: 0, diary_reminder: 0, diary_reminder_time: null, goal_reminder: 0, day_close_reminder: 0 } });
+    }
+    if (method === "PUT") {
+      const input = await read();
+      const current = await db.prepare("SELECT * FROM will_settings WHERE user_id=?").bind(user).first();
+      const flag = (key, fallback) => input[key] === undefined ? fallback : input[key] ? 1 : 0;
+      const time = input.diaryReminderTime === undefined ? current?.diary_reminder_time ?? null : input.diaryReminderTime;
+      if (!timeOk(time)) return fail("invalid", 400);
+      const values = {
+        ai_consent: flag("aiConsent", current?.ai_consent ?? 0),
+        diary_reminder: flag("diaryReminder", current?.diary_reminder ?? 0),
+        diary_reminder_time: time,
+        goal_reminder: flag("goalReminder", current?.goal_reminder ?? 0),
+        day_close_reminder: flag("dayCloseReminder", current?.day_close_reminder ?? 0),
+      };
+      await db.prepare("INSERT INTO will_settings (user_id,ai_consent,diary_reminder,diary_reminder_time,goal_reminder,day_close_reminder,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET ai_consent=excluded.ai_consent,diary_reminder=excluded.diary_reminder,diary_reminder_time=excluded.diary_reminder_time,goal_reminder=excluded.goal_reminder,day_close_reminder=excluded.day_close_reminder,updated_at=excluded.updated_at")
+        .bind(user, values.ai_consent, values.diary_reminder, values.diary_reminder_time, values.goal_reminder, values.day_close_reminder, Date.now()).run();
+      return json({ settings: values });
+    }
+    return fail("missing", 404);
+  }
+  if (path === "/api/v1/will/overview" && method === "GET") {
+    const habits = await habitsWithDays();
+    const enriched = habits.map((habit) => ({ ...habit, stats: habitStats(habit) }));
+    const calendar = [];
+    const anyDone = new Set(habits.flatMap((h) => h.days));
+    for (let i = 89; i >= 0; i--) {
+      const day = offsetDay(-i);
+      calendar.push({ day, done: anyDone.has(day) });
+    }
+    const allRelapses = habits.flatMap((h) => h.relapses.map((r) => ({ habitId: h.id, ...r })));
+    const comeback = allRelapses.some((r) => habits.find((h) => h.id === r.habitId)?.days.some((d) => d > r.day));
+    const maxBest = Math.max(0, ...enriched.map((h) => h.stats.bestStreak));
+    const totalSuccessDays = anyDone.size;
+    const achievements = [
+      { id: "first-step", achieved: habits.length > 0 || totalSuccessDays > 0 },
+      { id: "first-day", achieved: totalSuccessDays > 0 },
+      { id: "streak-3", achieved: maxBest >= 3 },
+      { id: "streak-7", achieved: maxBest >= 7 },
+      { id: "streak-14", achieved: maxBest >= 14 },
+      { id: "streak-30", achieved: maxBest >= 30 },
+      { id: "streak-60", achieved: maxBest >= 60 },
+      { id: "streak-90", achieved: maxBest >= 90 },
+      { id: "comeback", achieved: comeback },
+      { id: "personal-record", achieved: totalSuccessDays >= 90 },
+    ];
+    const savings = enriched.filter((h) => h.kind === "bad" && ["smoking", "ecig", "nicotine"].includes(h.category) && h.cigarettes_per_day > 0).map((h) => {
+      const smokeFreeDays = h.stats.successDays;
+      const avoided = smokeFreeDays * h.cigarettes_per_day;
+      const savedCents = h.cigarettes_per_pack > 0 && h.price_per_pack_cents != null ? Math.round((avoided / h.cigarettes_per_pack) * h.price_per_pack_cents) : null;
+      return { habitId: h.id, title: h.title, smokeFreeDays, avoided, savedCents, lastSmokedAt: h.last_smoked_at };
+    });
+    const goalsData = await db.prepare("SELECT id,title,period_days,steps_json,status,start_day FROM will_goals WHERE user_id=? AND status='active'").bind(user).all();
+    return json({
+      habits: enriched,
+      calendar90: calendar,
+      achievements,
+      savings,
+      relapses: allRelapses,
+      today: {
+        date: today,
+        pendingGood: enriched.filter((h) => h.kind === "good" && !h.archived && !h.days.includes(today)).map((h) => h.id),
+        badNotRelapsed: enriched.filter((h) => h.kind === "bad" && !h.archived && !h.relapses.some((r) => r.day === today)).map((h) => h.id),
+      },
+      goals: goalsData.results.map((row) => ({ ...row, steps: JSON.parse(row.steps_json) })),
+      totals: { habits: habits.length, activeHabits: habits.filter((h) => !h.archived).length, successDays: totalSuccessDays, bestStreak: maxBest },
+    });
+  }
+  return fail("missing", 404);
+}
+__name(willCabinet, "willCabinet");
+
 
 // ../../iron-force/server/credentials.ts
 var encoder2 = new TextEncoder();
@@ -2660,7 +2958,7 @@ var worker_default = {
       const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: AI, cloudAIDailyLimit: IRON_AI_DAILY_LIMIT, aiModels: IRON_AI_MODELS, geminiTrial: !requireAge && IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT };
       const juniorResponse = await juniorRoute(context, { enabled: juniorEnabled, required: requireAge });
       if (juniorResponse) return juniorResponse;
-      const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await level(context) ?? await training(context) ?? await ironAi(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await community(context, url) ?? await admin(context);
+      const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await willCabinet(context, url) ?? await level(context) ?? await training(context) ?? await ironAi(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await community(context, url) ?? await admin(context);
       if (moduleResponse) return moduleResponse;
       if (path === "/api/v1/me" && method === "GET") return json2({ account: account || null });
       if (path === "/api/v1/workouts" && ["GET", "POST"].includes(method)) {
@@ -2779,7 +3077,7 @@ var worker_default = {
         const title = field(input, "title").trim();
         if (!title || title.length > 70) return fail2("invalid", 400);
         const id = crypto.randomUUID();
-        await DB.prepare("INSERT INTO habits VALUES (?,?,?,?)").bind(id, account.id, title, Date.now()).run();
+        await DB.prepare("INSERT INTO habits (id,user_id,title,created_at) VALUES (?,?,?,?)").bind(id, account.id, title, Date.now()).run();
         return json2({ habit: { id, title, days: [] } }, 201);
       }
       const habit = path.match(/^\/api\/v1\/habits\/([a-f0-9-]{36})(?:\/days\/(\d{4}-\d{2}-\d{2}))?$/);
