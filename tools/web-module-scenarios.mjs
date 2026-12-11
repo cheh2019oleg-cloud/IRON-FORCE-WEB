@@ -3,6 +3,10 @@ import { createHmac } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { chromium } from "playwright-core";
 
+function localDate(date = new Date()) {
+  return new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+}
+
 async function checkRoomSchedule(api, db, origin, room, coach, athlete, outsider) {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
@@ -148,6 +152,7 @@ async function checkHabitBrowser(origin, cookie) {
     await name.fill(edited);
     await tracker.getByRole("button", { name: "Add a habit" }).click();
     const entry = tracker.locator("li").filter({ hasText: edited });
+    const checkedDay = await page.evaluate(() => new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()));
     const checkIn = entry.locator(".habit-check");
     await checkIn.click();
     await entry.locator('.habit-check[aria-pressed="true"]').waitFor();
@@ -161,7 +166,7 @@ async function checkHabitBrowser(origin, cookie) {
       assert.equal(await options.count(), 9);
       await entry.waitFor();
     }
-    return edited;
+    return { title: edited, day: checkedDay };
   } finally {
     await browser.close();
   }
@@ -182,7 +187,7 @@ export async function checkWebModules(api, db, mailToken, { user, web, otherWeb,
   const token = await mailToken(coachInput.email, "verify");
   await api("auth/email/verify/confirm", 200, { data: { token } });
   const coach = await api("login", 200, { data: coachInput });
-  const date = new Date().toISOString().slice(0, 10);
+  const date = localDate();
   const roomInput = { title: "Recovery Room", description: "Private group" };
   await api("rooms", 403, { cookie: web.cookie, data: roomInput });
   const { room } = (await api("rooms", 201, { cookie: coach.cookie, data: roomInput })).value;
@@ -264,8 +269,8 @@ export async function checkWebModules(api, db, mailToken, { user, web, otherWeb,
   assert.deepEqual((await api("habits", 200, { cookie: otherWeb.cookie })).value.habits, []);
   assert.deepEqual((await api("habits", 200, { cookie: web.cookie })).value.habits[0].days, [date]);
   const habitTitle = await checkHabitBrowser(appOrigin, web.cookie);
-  const savedHabit = (await api("habits", 200, { cookie: web.cookie })).value.habits.find(({ title }) => title === habitTitle);
-  assert.ok(savedHabit.days.includes(date));
+  const savedHabit = (await api("habits", 200, { cookie: web.cookie })).value.habits.find(({ title }) => title === habitTitle.title);
+  assert.ok(savedHabit.days.includes(habitTitle.day), `${habitTitle.day} not in ${savedHabit.days.join(",")}`);
   assert.deepEqual((await api("habits", 200, { cookie: otherWeb.cookie })).value.habits, []);
   await api("habits", 403, { cookie: coach.cookie });
   await api("admin/overview", 404, { cookie: coach.cookie });

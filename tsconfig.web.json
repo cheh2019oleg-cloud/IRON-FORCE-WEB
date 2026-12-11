@@ -8,5 +8,5 @@
     "rootDir": "src/web",
     "outDir": "public/assets"
   },
-  "files": ["src/web/hero.ts", "src/web/footer.ts", "src/web/google-sign-in.ts", "src/web/information-page.ts", "src/web/coach-report.ts", "src/web/locale.ts", "src/web/habit-name.ts", "src/web/junior.ts"]
+  "files": ["src/web/hero.ts", "src/web/footer.ts", "src/web/google-sign-in.ts", "src/web/information-page.ts", "src/web/coach-report.ts", "src/web/locale.ts", "src/web/habit-name.ts", "src/web/junior.ts", "src/web/zero-catalog.ts", "src/web/zero-equipment.ts"]
 }

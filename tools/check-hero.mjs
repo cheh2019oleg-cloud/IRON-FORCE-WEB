@@ -4,7 +4,7 @@ import { chromium } from "playwright-core";
 
 const base = new URL(process.argv[2] || "http://127.0.0.1:3000/");
 assert(["127.0.0.1", "localhost"].includes(base.hostname), "Use a local recovery server");
-const original = execFileSync("git", ["show", "59fa27f:public/assets/index-pylL1wjB.js"]);
+const original = execFileSync("git", ["show", "5881db1:public/assets/index-pylL1wjB.js"]);
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
   args: ["--disable-dev-shm-usage"],
