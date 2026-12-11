@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { chromium } from "playwright-core";
 
 async function checkZeroEquipment(page, origin, api, web) {
-  await page.goto(origin.href);
+  await page.goto(new URL("/zero", origin.href).href);
   const circuit = page.locator("#zero .zero-details");
   await circuit.locator("summary").click();
   assert.ok(await circuit.locator(".functional-list li").count() > 0);
@@ -99,7 +99,7 @@ async function checkZeroEquipment(page, origin, api, web) {
       rounds: 1,
       reps: { march: 5 },
     });
-    await secondPage.goto(origin.href);
+    await secondPage.goto(new URL("/zero", origin.href).href);
     const pendingDetails = secondPage.locator("#zero .zero-details");
     await pendingDetails.locator("summary").click();
     await pendingDetails.getByText(/Workout saved to the athlete log/).waitFor({ timeout: 8000 });
@@ -128,7 +128,7 @@ async function checkZeroEquipment(page, origin, api, web) {
     try {
       await guestContext.addInitScript(() => localStorage.setItem("iron-locale", "en"));
       const guestPage = await guestContext.newPage();
-      await guestPage.goto(origin.href);
+      await guestPage.goto(new URL("/zero", origin.href).href);
       const guestCircuit = guestPage.locator("#zero .zero-details");
       await guestCircuit.locator("summary").click();
       await guestCircuit.getByRole("button", { name: "Start timer" }).click();

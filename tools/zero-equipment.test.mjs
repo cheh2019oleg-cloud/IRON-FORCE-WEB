@@ -107,7 +107,10 @@ test("zero equipment server catalog mirrors the client catalog in every locale",
 test("served bundle wires the speech-free zero equipment component to the workout journal", () => {
   const bundle = fs.readFileSync(new URL("../public/assets/index-pylL1wjB.js", import.meta.url), "utf8");
   assert.match(bundle, /import \{ ZeroEquipment \} from "\.\/zero-equipment\.js"/);
-  assert.match(bundle, /accountId:i\?\.id\?\?null/);
+  assert.match(bundle, /import \{ ModulePage, PlatformCards \} from "\.\/module-pages\.js"/);
+  assert.match(bundle, /"\/zero":"zero"/);
+  assert.match(bundle, /"\/junior":"junior"/);
+  assert.match(bundle, /PlatformCards,\{react:d/);
   assert.match(bundle, /fullModule/);
   assert.doesNotMatch(bundle, /speechSynthesis|SpeechSynthesisUtterance/);
 
@@ -122,4 +125,10 @@ test("served bundle wires the speech-free zero equipment component to the workou
   const serviceWorker = fs.readFileSync(new URL("../public/service-worker.js", import.meta.url), "utf8");
   assert.match(serviceWorker, /"\/assets\/zero-equipment\.js"/);
   assert.match(serviceWorker, /"\/assets\/zero-catalog\.js"/);
+  assert.match(serviceWorker, /"\/assets\/module-pages\.js"/);
+
+  const modulePages = fs.readFileSync(new URL("../public/assets/module-pages.js", import.meta.url), "utf8");
+  assert.match(modulePages, /from "\.\/zero-equipment\.js"/);
+  assert.match(modulePages, /accountId:/);
+  assert.doesNotMatch(modulePages, /speechSynthesis|SpeechSynthesisUtterance/);
 });
