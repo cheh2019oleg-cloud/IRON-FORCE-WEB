@@ -63,3 +63,17 @@ WEB-реалізація IRON ARENA 1.0.0 додала серверні endpoint
 - Ліміти (429, вікно 60 с): створення 30, участь 30, результат 20, оскарження 20, перевірка 60, переходи 30, команди 30, завдання 60, публікація 10 — на акаунт.
 
 Android-клієнт для повноцінного нативного ARENA потребує екранів подій/участі/результатів/рейтингів/команд/досягнень за цими контрактами; до того WEB-кабінет `/arena` доступний у WebView за чинною мобільною сесією. Sync V2 сутності ARENA не синхронізує.
+
+## IRON ECO FINAL API (`/api/v1/eco/*`)
+
+- Авторизація: чинна сесія IRON FORCE (cookie `iron_session` на WEB / Bearer мобільного токена), як в ARENA. Sync V2 сутності ECO не синхронізує (серверний стан); legacy-дзеркало лишається в `eco_activities` лише для категорій `eco_walk|walking_routes -> walk`, `cycling -> cycle`, `plogging`, `public_initiative -> volunteer`.
+- Огляд і статистика: `GET /overview`, `GET /stats?range=7|30|90|all`, `GET /recommendations`, `GET /workouts/mine`, `GET /profiles/{userId}/stats` (приватність через prefs), `GET/PUT /prefs {showInStats, notifyResults}`.
+- Активності: `GET /records` (курсор `(activity_day,id)`), `POST /records` (тренування через `workoutId` або вручну; `clientId` — ідемпотентна дедуплікація; `unit=minutes|kg|items|trees|meters|sessions`, кг у відповіді зберігається в грамах), `GET/PUT/DELETE /records/{id}`, `GET /records/{id}/history`, `POST /records/{id}/review {decision:verify|reject, reason}` (лише організатор пов’язаної події/виклику, не власник; reject без причини — 400), `POST /records/{id}/publish` (один раз, `community_posts kind=result source=eco`). Фото: data URI JPEG/PNG/WebP до 262 144 байт → стан `documented`, не `verified`.
+- Завдання: `GET /tasks/progress`, `POST /tasks/{taskId}/start`, `POST /tasks/{taskId}/complete {recordId}` (лише власна активність; каталог `eco-task-01`..`eco-task-30`).
+- Виклики: `GET/POST /challenges`, `GET /challenges/{id}`, `POST /challenges/{id}/transition {status}`, `POST/DELETE /challenges/{id}/entry`, `PUT /challenges/{id}/result {value}`, `GET /challenges/{id}/results?state=`, `POST /challenges/{id}/results/{userId}/review`, `GET /challenges/{id}/ranking`. Статуси: `open -> active -> finished|cancelled`.
+- Події: `GET/POST /events`, `GET /events/{id}`, `POST /events/{id}/transition {status, report?}`, `POST/DELETE /events/{id}/entry`, `GET /events/{id}/entries`, `GET /events/{id}/records?state=`. Статуси: `draft -> registration -> active -> finished|cancelled`; чернетки стороннім — 404; неповнолітні без IRON ROOM — 403 за `ai_profiles.birth_year`.
+- Команди: перевикористання ARENA (`GET /teams` в ECO — читання власних команд із внеском; створення/запрошення — наявні ARENA-ручки). Досягнення: `GET /achievements/mine` (`first_step|defender|eco_athlete|green_week|green_month|clean_area|second_life|volunteer|ambassador|team_power` — лише за фактами).
+- Сповіщення: чинна таблиця `social_notifications`, `type=eco_record|eco_challenge|eco_event`.
+- Ліміти (429, вікно 60 с, на акаунт): записи 30, перевірки 60, публікація 10, переходи подій/викликів 30.
+
+Android-клієнт для повноцінного нативного ECO потребує екранів активностей/завдань/викликів/подій/внеску/досягнень за цими контрактами; до того WEB-кабінет `/eco` доступний у WebView за чинною мобільною сесією. Змін у наявних Android-контрактах (ідентичність акаунта, Sync V2, legacy community) не внесено.
