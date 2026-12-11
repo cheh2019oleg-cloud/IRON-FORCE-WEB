@@ -5,6 +5,7 @@ import { AthleteCabinet } from "./athlete-cabinet.js";
 import { WillCabinet } from "./will-cabinet.js";
 import { SocialCabinet } from "./social-cabinet.js";
 import { ArenaCabinet } from "./arena-cabinet.js";
+import { EcoCabinet } from "./eco-cabinet.js";
 
 type LocaleReact = {
   createElement: typeof createElement;
@@ -37,7 +38,7 @@ const modules: ModuleMeta[] = [
   { key: "room", path: "/room", name: "IRON ROOM", status: "partial", descriptionKey: "roomDetail", image: "/ecosystem/room.webp", targets: ["rooms-title"] },
   { key: "social", path: "/social", name: "IRON SOCIAL", status: "socialFull", descriptionKey: "social", image: "/ecosystem/social.webp", targets: [] },
   { key: "arena", path: "/arena", name: "IRON ARENA", status: "arenaFull", descriptionKey: "arenaText", image: "/ecosystem/arena.webp", targets: [] },
-  { key: "eco", path: "/eco", name: "IRON ECO", status: "partial", descriptionKey: "ecoDetail", image: "/ecosystem/eco.webp", targets: ["eco-events"] },
+  { key: "eco", path: "/eco", name: "IRON ECO", status: "ecoFull", descriptionKey: "ecoDetail", image: "/ecosystem/eco.webp", targets: [] },
   { key: "zero", path: "/zero", name: "ZERO EQUIPMENT", status: "fullModule", descriptionKey: "zeroPlan", image: "/ecosystem/zero.webp", targets: [] },
   { key: "will", path: "/will", name: "IRON WILL", status: "willFull", descriptionKey: "willDetail", image: "/ecosystem/will.webp", targets: [] },
   { key: "junior", path: "/junior", name: "IRON JUNIOR", status: "development", descriptionKey: "juniorDetail", image: "", targets: ["junior"] },
@@ -128,6 +129,7 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
         mod === "zero" ? el("p", { className: "manifesto" }, t("zeroSlogan")) : null,
         mod === "social" ? el("p", { className: "manifesto" }, t("socialSlogan")) : null,
         mod === "arena" ? el("p", { className: "manifesto" }, t("arenaSlogan")) : null,
+        mod === "eco" ? el("p", { className: "manifesto" }, t("ecoSlogan")) : null,
         roleNote,
         cta,
       ),
@@ -146,6 +148,8 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
                 ? el(SocialCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "social-feed") })
                 : mod === "arena"
                   ? el(ArenaCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "arena-cabinet") })
+                  : mod === "eco"
+                    ? el(EcoCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "eco-cabinet") })
                 : el("div", { className: "module-dashboard", "data-module": mod }, children),
     ),
   );
@@ -235,10 +239,11 @@ export function PlatformCards({ react, t, role, navigate, icons }: PlatformCards
     el("article", { id: "eco", className: "eco-split nature-banner" },
       el("img", { src: base + "eco.webp", alt: "", loading: "lazy" }),
       el("div", { className: "eco-editorial" },
-        state("partial"),
+        state("ecoFull"),
         emblem(icons.eco),
         el("h3", null, "IRON ECO"),
         el("p", null, t("ecoDetail")),
+        el("small", null, t("ecoSlogan")),
         link("/eco"),
       ),
     ),
