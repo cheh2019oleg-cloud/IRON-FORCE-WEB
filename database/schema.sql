@@ -25,7 +25,8 @@ CREATE TABLE workouts (
  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  title TEXT NOT NULL, minutes INTEGER NOT NULL CHECK (minutes BETWEEN 1 AND 600),
  completed_on TEXT NOT NULL, created_at INTEGER NOT NULL
-, source_id TEXT);
+, source_id TEXT, rpe INTEGER CHECK (rpe IS NULL OR rpe BETWEEN 1 AND 10),
+ notes TEXT CHECK (notes IS NULL OR length(notes) <= 500));
 
 CREATE INDEX workouts_user ON workouts(user_id, completed_on DESC, created_at DESC);
 
@@ -73,7 +74,11 @@ CREATE TABLE athlete_profiles (
  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
  goal TEXT NOT NULL CHECK(goal IN ('strength','mobility','conditioning')),
  level TEXT NOT NULL CHECK(level IN ('beginner','intermediate')),
- equipment TEXT NOT NULL CHECK(equipment IN ('bodyweight','dumbbells'))
+ equipment TEXT NOT NULL CHECK(equipment IN ('bodyweight','dumbbells')),
+ height_cm INTEGER CHECK (height_cm IS NULL OR height_cm BETWEEN 50 AND 250),
+ target_weight_g INTEGER CHECK (target_weight_g IS NULL OR target_weight_g BETWEEN 20000 AND 500000),
+ space TEXT CHECK (space IS NULL OR space IN ('small','medium','large')),
+ units TEXT NOT NULL DEFAULT 'metric' CHECK (units IN ('metric','imperial'))
 );
 
 CREATE TABLE training_plans (
@@ -355,7 +360,9 @@ CREATE TABLE nutrition_entries (
  day TEXT NOT NULL, title TEXT NOT NULL, kcal INTEGER NOT NULL CHECK(kcal BETWEEN 0 AND 20000),
  protein_g INTEGER NOT NULL CHECK(protein_g BETWEEN 0 AND 2000),
  carbs_g INTEGER NOT NULL CHECK(carbs_g BETWEEN 0 AND 2000),
- fat_g INTEGER NOT NULL CHECK(fat_g BETWEEN 0 AND 2000), created_at INTEGER NOT NULL
+ fat_g INTEGER NOT NULL CHECK(fat_g BETWEEN 0 AND 2000), created_at INTEGER NOT NULL,
+ amount_g INTEGER CHECK (amount_g IS NULL OR amount_g BETWEEN 0 AND 100000),
+ is_water INTEGER NOT NULL DEFAULT 0 CHECK (is_water IN (0,1))
 );
 
 CREATE INDEX nutrition_owner_day ON nutrition_entries(user_id,day,created_at);
@@ -562,4 +569,18 @@ CREATE TABLE ai_checkins (
 );
 
 CREATE INDEX ai_checkins_owner ON ai_checkins(user_id, day DESC);
+
+CREATE TABLE athlete_measurements (
+ id TEXT PRIMARY KEY,
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ day TEXT NOT NULL,
+ weight_g INTEGER CHECK (weight_g IS NULL OR weight_g BETWEEN 20000 AND 500000),
+ waist_mm INTEGER CHECK (waist_mm IS NULL OR waist_mm BETWEEN 300 AND 3000),
+ chest_mm INTEGER CHECK (chest_mm IS NULL OR chest_mm BETWEEN 300 AND 3000),
+ hips_mm INTEGER CHECK (hips_mm IS NULL OR hips_mm BETWEEN 300 AND 3000),
+ note TEXT NOT NULL DEFAULT '' CHECK (length(note) <= 300),
+ photo_data TEXT CHECK (photo_data IS NULL OR length(photo_data) <= 220000),
+ created_at INTEGER NOT NULL
+);
+CREATE INDEX athlete_measurements_user_day ON athlete_measurements(user_id, day DESC, created_at DESC);
 

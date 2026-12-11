@@ -372,7 +372,7 @@ var strings = {
   aiCoach: ["\u041F\u0435\u0440\u0441\u043E\u043D\u0430\u043B\u044C\u043D\u0438\u0439 AI-\u0442\u0440\u0435\u043D\u0435\u0440 \u0434\u043B\u044F \u043F\u043B\u0430\u043D\u0443\u0432\u0430\u043D\u043D\u044F \u043D\u0430\u0432\u0430\u043D\u0442\u0430\u0436\u0435\u043D\u043D\u044F \u0442\u0430 \u0430\u043D\u0430\u043B\u0456\u0437\u0443 \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0443.", "A personal AI coach for planning training load and reviewing progress.", "\u041F\u0435\u0440\u0441\u043E\u043D\u0430\u043B\u044C\u043D\u044B\u0439 AI-\u0442\u0440\u0435\u043D\u0435\u0440 \u0434\u043B\u044F \u043F\u043B\u0430\u043D\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u044F \u043D\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0438 \u0430\u043D\u0430\u043B\u0438\u0437\u0430 \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441\u0430.", "\u500B\u4EBA AI \u6559\u7DF4\uFF0C\u5354\u52A9\u898F\u5283\u8A13\u7DF4\u8CA0\u8377\u4E26\u6AA2\u8996\u9032\u5EA6\u3002"],
 
 
-  athleteDetail: ["\u0412\u0435\u0434\u0456\u0442\u044C \u0436\u0443\u0440\u043D\u0430\u043B \u0442\u0440\u0435\u043D\u0443\u0432\u0430\u043D\u044C \u0456 \u043F\u0435\u0440\u0435\u0433\u043B\u044F\u0434\u0430\u0439\u0442\u0435 \u0442\u0440\u0438\u0432\u0430\u043B\u0456\u0441\u0442\u044C \u0442\u0430 \u0434\u0438\u043D\u0430\u043C\u0456\u043A\u0443 \u0437\u0430\u043D\u044F\u0442\u044C \u0432 \u043E\u0441\u043E\u0431\u0438\u0441\u0442\u043E\u043C\u0443 \u043A\u0430\u0431\u0456\u043D\u0435\u0442\u0456.", "Log workouts and follow training time and trends in your dashboard.", "\u0412\u0435\u0434\u0438\u0442\u0435 \u0436\u0443\u0440\u043D\u0430\u043B \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043E\u043A \u0438 \u043E\u0442\u0441\u043B\u0435\u0436\u0438\u0432\u0430\u0439\u0442\u0435 \u0434\u043B\u0438\u0442\u0435\u043B\u044C\u043D\u043E\u0441\u0442\u044C \u0438 \u0434\u0438\u043D\u0430\u043C\u0438\u043A\u0443 \u0437\u0430\u043D\u044F\u0442\u0438\u0439 \u0432 \u043B\u0438\u0447\u043D\u043E\u043C \u043A\u0430\u0431\u0438\u043D\u0435\u0442\u0435.", "\u5728\u500B\u4EBA\u63A7\u5236\u53F0\u8A18\u9304\u8A13\u7DF4\u3001\u67E5\u770B\u904B\u52D5\u6642\u9593\u8207\u8DA8\u52E2\u3002"],
+  athleteDetail: ["IRON ATHLETE \u2014 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u043b\u044c\u043d\u0438\u0439 \u0441\u043f\u043e\u0440\u0442\u0438\u0432\u043d\u0438\u0439 \u043a\u0430\u0431\u0456\u043d\u0435\u0442 \u0434\u043b\u044f \u043f\u043b\u0430\u043d\u0443\u0432\u0430\u043d\u043d\u044f \u0442\u0430 \u0432\u0438\u043a\u043e\u043d\u0430\u043d\u043d\u044f \u0442\u0440\u0435\u043d\u0443\u0432\u0430\u043d\u044c, \u0432\u0435\u0434\u0435\u043d\u043d\u044f \u0436\u0443\u0440\u043d\u0430\u043b\u0443, \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u044e \u0445\u0430\u0440\u0447\u0443\u0432\u0430\u043d\u043d\u044f, \u0430\u043d\u0430\u043b\u0456\u0437\u0443 \u043f\u0440\u043e\u0433\u0440\u0435\u0441\u0443 \u0442\u0430 \u0432\u0437\u0430\u0454\u043c\u043e\u0434\u0456\u0457 \u0437 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u043b\u044c\u043d\u0438\u043c \u0442\u0440\u0435\u043d\u0435\u0440\u043e\u043c \u0456 IRON AI", "IRON ATHLETE \u2014 your personal sports cabinet for planning and performing workouts, keeping a training log, tracking nutrition, analysing progress, and working with your coach and IRON AI", "IRON ATHLETE \u2014 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u043b\u044c\u043d\u044b\u0439 \u0441\u043f\u043e\u0440\u0442\u0438\u0432\u043d\u044b\u0439 \u043a\u0430\u0431\u0438\u043d\u0435\u0442 \u0434\u043b\u044f \u043f\u043b\u0430\u043d\u0438\u0440\u043e\u0432\u0430\u043d\u0438\u044f \u0438 \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u044f \u0442\u0440\u0435\u043d\u0438\u0440\u043e\u0432\u043e\u043a, \u0432\u0435\u0434\u0435\u043d\u0438\u044f \u0436\u0443\u0440\u043d\u0430\u043b\u0430, \u043a\u043e\u043d\u0442\u0440\u043e\u043b\u044f \u043f\u0438\u0442\u0430\u043d\u0438\u044f, \u0430\u043d\u0430\u043b\u0438\u0437\u0430 \u043f\u0440\u043e\u0433\u0440\u0435\u0441\u0441\u0430 \u0438 \u0432\u0437\u0430\u0438\u043c\u043e\u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044f \u0441 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u043b\u044c\u043d\u044b\u043c \u0442\u0440\u0435\u043d\u0435\u0440\u043e\u043c \u0438 IRON AI", "IRON ATHLETE \u2014 \u500b\u4eba\u904b\u52d5\u63a7\u5236\u53f0\uff1a\u898f\u5283\u8207\u57f7\u884c\u8a13\u7df4\u3001\u8a18\u9304\u65e5\u8a8c\u3001\u8ffd\u8e64\u71df\u990a\u3001\u5206\u6790\u9032\u5ea6\uff0c\u4e26\u8207\u500b\u4eba\u6559\u7df4\u53ca IRON AI \u5354\u4f5c"],
   sample: ["\u041F\u0440\u0438\u043A\u043B\u0430\u0434", "Example", "\u041F\u0440\u0438\u043C\u0435\u0440", "\u7BC4\u4F8B"],
   coachDetail: ["\u0417\u0430\u043F\u043E\u0432\u043D\u0456\u0442\u044C \u043F\u0440\u043E\u0444\u0456\u043B\u044C \u0442\u0440\u0435\u043D\u0435\u0440\u0430 \u0442\u0430 \u0437\u0430\u043F\u0440\u043E\u0441\u0456\u0442\u044C \u0441\u0432\u043E\u044E \u043A\u043E\u043C\u0430\u043D\u0434\u0443 \u0434\u043E \u043F\u0440\u0438\u0432\u0430\u0442\u043D\u043E\u0457 \u043A\u0456\u043C\u043D\u0430\u0442\u0438.", "Set up your coach profile and invite your team to a private room.", "\u0417\u0430\u043F\u043E\u043B\u043D\u0438\u0442\u0435 \u043F\u0440\u043E\u0444\u0438\u043B\u044C \u0442\u0440\u0435\u043D\u0435\u0440\u0430 \u0438 \u043F\u0440\u0438\u0433\u043B\u0430\u0441\u0438\u0442\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u0443 \u0432 \u0437\u0430\u043A\u0440\u044B\u0442\u0443\u044E \u043A\u043E\u043C\u043D\u0430\u0442\u0443.", "\u5EFA\u7ACB\u6559\u7DF4\u500B\u4EBA\u8CC7\u6599\uFF0C\u4E26\u9080\u8ACB\u5718\u968A\u52A0\u5165\u79C1\u4EBA\u623F\u9593\u3002"],
   roomDetail: ["\u0421\u0442\u0432\u043E\u0440\u0456\u0442\u044C \u043F\u0440\u0438\u0432\u0430\u0442\u043D\u0443 \u043A\u0456\u043C\u043D\u0430\u0442\u0443 \u0437\u0456 \u0441\u0432\u043E\u0454\u044E \u043D\u0430\u0437\u0432\u043E\u044E \u0442\u0430 \u043E\u043F\u0438\u0441\u043E\u043C. \u0423\u0447\u0430\u0441\u043D\u0438\u043A\u0438 \u0434\u043E\u043B\u0443\u0447\u0430\u044E\u0442\u044C\u0441\u044F \u0437\u0430 \u043A\u043E\u0434\u043E\u043C.", "Create a private room with your own name and description. Members join with a code.", "\u0421\u043E\u0437\u0434\u0430\u0439\u0442\u0435 \u0437\u0430\u043A\u0440\u044B\u0442\u0443\u044E \u043A\u043E\u043C\u043D\u0430\u0442\u0443 \u0441\u043E \u0441\u0432\u043E\u0438\u043C \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435\u043C \u0438 \u043E\u043F\u0438\u0441\u0430\u043D\u0438\u0435\u043C. \u0423\u0447\u0430\u0441\u0442\u043D\u0438\u043A\u0438 \u043F\u0440\u0438\u0441\u043E\u0435\u0434\u0438\u043D\u044F\u044E\u0442\u0441\u044F \u043F\u043E \u043A\u043E\u0434\u0443.", "\u4EE5\u81EA\u8A02\u540D\u7A31\u8207\u4ECB\u7D39\u5EFA\u7ACB\u79C1\u4EBA\u623F\u9593\uFF0C\u6210\u54E1\u53EF\u7528\u4EE3\u78BC\u52A0\u5165\u3002"],
@@ -694,7 +694,9 @@ var ids = new Set(exercises.map((item) => item.id));
 async function diary({ db, account, path, method, read }, url) {
   const sets = path.match(/^\/api\/v1\/workouts\/([a-f0-9-]{36})\/sets(?:\/([a-f0-9-]{36}))?$/);
   const nutrition = path.match(/^\/api\/v1\/nutrition(?:\/([a-f0-9-]{36}))?$/);
-  if (!sets && !nutrition && path !== "/api/v1/training/records") return;
+  const measurements = path.match(/^\/api\/v1\/athlete\/measurements(?:\/([a-f0-9-]{36}))?$/);
+  const workoutItem = path.match(/^\/api\/v1\/workouts\/([a-f0-9-]{36})$/);
+  if (!sets && !nutrition && !measurements && !workoutItem && path !== "/api/v1/training/records") return;
   if (!account) return fail("unauthorized", 401);
   if (account.role !== "athlete") return fail("role", 403);
   const user = account.id;
@@ -726,13 +728,69 @@ async function diary({ db, account, path, method, read }, url) {
       FROM workout_sets s JOIN workouts w ON w.id=s.workout_id WHERE w.user_id=? GROUP BY s.exercise_id ORDER BY s.exercise_id`).bind(user).all();
     return json({ records: results });
   }
+  if (workoutItem) {
+    const workoutId = workoutItem[1];
+    if (method === "PUT") {
+      const input = await read(), title = text(input.title);
+      const rpeOk = input.rpe === null || input.rpe === undefined || whole(input.rpe, 1, 10);
+      const notesOk = input.notes === null || input.notes === undefined || (typeof input.notes === "string" && input.notes.length <= 500);
+      if (!title || title.length > 120 || !day(input.date) || !whole(input.minutes, 1, 600) || !rpeOk || !notesOk) return fail("invalid", 400);
+      const row = await db.prepare("UPDATE workouts SET title=?,completed_on=?,minutes=?,rpe=?,notes=? WHERE id=? AND user_id=? RETURNING id,title,minutes,completed_on,rpe,notes").bind(title, input.date, input.minutes, input.rpe ?? null, input.notes ? input.notes : null, workoutId, user).first();
+      return row ? json({ workout: row }) : fail("missing", 404);
+    }
+    if (method === "DELETE") {
+      const result = await db.prepare("DELETE FROM workouts WHERE id=? AND user_id=?").bind(workoutId, user).run();
+      return result.meta.changes ? json({ ok: true }) : fail("missing", 404);
+    }
+    return fail("missing", 404);
+  }
+  if (measurements) {
+    const id = measurements[1];
+    const metric = (value, min, max) => value === null || value === undefined ? null : whole(value, min, max) ? value : undefined;
+    const photoOk = (value) => value === null || value === undefined || (typeof value === "string" && value.startsWith("data:image/") && value.length <= 220000);
+    if (method === "GET" && !id) {
+      const { results } = await db.prepare("SELECT id,day,weight_g,waist_mm,chest_mm,hips_mm,note,(photo_data IS NOT NULL) has_photo,created_at FROM athlete_measurements WHERE user_id=? ORDER BY day DESC,created_at DESC LIMIT 200").bind(user).all();
+      return json({ measurements: results });
+    }
+    if (method === "GET" && id) {
+      const row = await db.prepare("SELECT id,day,weight_g,waist_mm,chest_mm,hips_mm,note,photo_data,created_at FROM athlete_measurements WHERE id=? AND user_id=?").bind(id, user).first();
+      return row ? json({ measurement: row }) : fail("missing", 404);
+    }
+    if (method === "POST" && !id) {
+      const input = await read();
+      const weight = metric(input.weightGrams, 20000, 500000), waist = metric(input.waistMm, 300, 3000), chest = metric(input.chestMm, 300, 3000), hips = metric(input.hipsMm, 300, 3000);
+      const note = typeof input.note === "string" ? input.note.slice(0, 300) : "";
+      if (!day(input.date) || weight === undefined || waist === undefined || chest === undefined || hips === undefined || !photoOk(input.photoData)) return fail("invalid", 400);
+      if (weight === null && waist === null && chest === null && hips === null && !input.photoData && !note) return fail("invalid", 400);
+      const row = await db.prepare("INSERT INTO athlete_measurements (id,user_id,day,weight_g,waist_mm,chest_mm,hips_mm,note,photo_data,created_at) VALUES (?,?,?,?,?,?,?,?,?,?) RETURNING id,day,weight_g,waist_mm,chest_mm,hips_mm,note,(photo_data IS NOT NULL) has_photo,created_at").bind(crypto.randomUUID(), user, input.date, weight, waist, chest, hips, note, input.photoData ?? null, Date.now()).first();
+      return json({ measurement: row }, 201);
+    }
+    if (method === "PUT" && id) {
+      const input = await read();
+      const current = await db.prepare("SELECT weight_g,waist_mm,chest_mm,hips_mm,note FROM athlete_measurements WHERE id=? AND user_id=?").bind(id, user).first();
+      if (!current) return fail("missing", 404);
+      const weight = input.weightGrams === undefined ? current.weight_g : metric(input.weightGrams, 20000, 500000);
+      const waist = input.waistMm === undefined ? current.waist_mm : metric(input.waistMm, 300, 3000);
+      const chest = input.chestMm === undefined ? current.chest_mm : metric(input.chestMm, 300, 3000);
+      const hips = input.hipsMm === undefined ? current.hips_mm : metric(input.hipsMm, 300, 3000);
+      const note = input.note === undefined ? current.note : typeof input.note === "string" ? input.note.slice(0, 300) : null;
+      if (weight === undefined || waist === undefined || chest === undefined || hips === undefined || note === null || !photoOk(input.photoData)) return fail("invalid", 400);
+      const row = await db.prepare(`UPDATE athlete_measurements SET weight_g=?,waist_mm=?,chest_mm=?,hips_mm=?,note=?,photo_data=CASE WHEN ? THEN photo_data ELSE ? END WHERE id=? AND user_id=? RETURNING id,day,weight_g,waist_mm,chest_mm,hips_mm,note,(photo_data IS NOT NULL) has_photo,created_at`).bind(weight, waist, chest, hips, note, input.photoData === undefined ? 1 : 0, input.photoData ?? null, id, user).first();
+      return row ? json({ measurement: row }) : fail("missing", 404);
+    }
+    if (method === "DELETE" && id) {
+      const result = await db.prepare("DELETE FROM athlete_measurements WHERE id=? AND user_id=?").bind(id, user).run();
+      return result.meta.changes ? json({ ok: true }) : fail("missing", 404);
+    }
+    return fail("missing", 404);
+  }
   if (nutrition) {
     const id = nutrition[1];
     if (method === "GET" && !id) {
       const date = url.searchParams.get("day") ?? (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
       if (!day(date)) return fail("invalid", 400);
       const [entries, totals] = await db.batch([
-        db.prepare("SELECT id,title,kcal,protein_g,carbs_g,fat_g FROM nutrition_entries WHERE user_id=? AND day=? ORDER BY created_at,id").bind(user, date),
+        db.prepare("SELECT id,title,kcal,protein_g,carbs_g,fat_g,amount_g,is_water FROM nutrition_entries WHERE user_id=? AND day=? ORDER BY created_at,id").bind(user, date),
         db.prepare(`SELECT COALESCE(SUM(kcal),0) kcal,COALESCE(SUM(protein_g),0) protein_g,
           COALESCE(SUM(carbs_g),0) carbs_g,COALESCE(SUM(fat_g),0) fat_g FROM nutrition_entries WHERE user_id=? AND day=?`).bind(user, date)
       ]);
@@ -741,9 +799,20 @@ async function diary({ db, account, path, method, read }, url) {
     if (method === "POST" && !id) {
       const input = await read(), title = text(input.title);
       const { kcal, proteinGrams, carbGrams, fatGrams } = input;
-      if (!day(input.date) || !title || title.length > 120 || !whole(kcal, 0, 2e4) || !whole(proteinGrams, 0, 2e3) || !whole(carbGrams, 0, 2e3) || !whole(fatGrams, 0, 2e3)) return fail("invalid", 400);
-      const inserted = await db.prepare("INSERT INTO nutrition_entries SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM nutrition_entries WHERE user_id=? AND day=?)<150").bind(crypto.randomUUID(), user, input.date, title, kcal, proteinGrams, carbGrams, fatGrams, Date.now(), user, input.date).run();
+      const amountOk = input.amountGrams === null || input.amountGrams === undefined || whole(input.amountGrams, 0, 100000);
+      const isWater = input.water === true || input.isWater === true ? 1 : 0;
+      if (!day(input.date) || !title || title.length > 120 || !whole(kcal, 0, 2e4) || !whole(proteinGrams, 0, 2e3) || !whole(carbGrams, 0, 2e3) || !whole(fatGrams, 0, 2e3) || !amountOk) return fail("invalid", 400);
+      const inserted = await db.prepare("INSERT INTO nutrition_entries (id,user_id,day,title,kcal,protein_g,carbs_g,fat_g,created_at,amount_g,is_water) SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM nutrition_entries WHERE user_id=? AND day=?)<150").bind(crypto.randomUUID(), user, input.date, title, kcal, proteinGrams, carbGrams, fatGrams, Date.now(), input.amountGrams ?? null, isWater, user, input.date).run();
       return inserted.meta.changes ? json({ ok: true }, 201) : fail("limit", 409);
+    }
+    if (method === "PUT" && id) {
+      const input = await read(), title = text(input.title);
+      const { kcal, proteinGrams, carbGrams, fatGrams } = input;
+      const amountOk = input.amountGrams === null || input.amountGrams === undefined || whole(input.amountGrams, 0, 100000);
+      if (!day(input.date) || !title || title.length > 120 || !whole(kcal, 0, 2e4) || !whole(proteinGrams, 0, 2e3) || !whole(carbGrams, 0, 2e3) || !whole(fatGrams, 0, 2e3) || !amountOk) return fail("invalid", 400);
+      const isWater = input.water === true || input.isWater === true ? 1 : 0;
+      const row = await db.prepare("UPDATE nutrition_entries SET title=?,day=?,kcal=?,protein_g=?,carbs_g=?,fat_g=?,amount_g=?,is_water=? WHERE id=? AND user_id=? RETURNING id,title,kcal,protein_g,carbs_g,fat_g,amount_g,is_water,day").bind(title, input.date, kcal, proteinGrams, carbGrams, fatGrams, input.amountGrams ?? null, isWater, id, user).first();
+      return row ? json({ entry: row }) : fail("missing", 404);
     }
     if (method === "DELETE" && id) {
       const result = await db.prepare("DELETE FROM nutrition_entries WHERE id=? AND user_id=?").bind(id, user).run();
@@ -884,7 +953,8 @@ async function exportAccount(db, account) {
     ["nutrition", "SELECT id,day,title,kcal,protein_g,carbs_g,fat_g,created_at FROM nutrition_entries WHERE user_id=?"],
     ["plans", "SELECT id,title,items,created_at FROM training_plans WHERE owner_id=?"],
     ["assignments", "SELECT id,room_id,coach_id,athlete_id,title,items,created_at FROM plan_assignments WHERE athlete_id=? OR coach_id=?"],
-    ["athleteProfile", "SELECT goal,level,equipment FROM athlete_profiles WHERE user_id=?"],
+    ["athleteProfile", "SELECT goal,level,equipment,height_cm,target_weight_g,space,units FROM athlete_profiles WHERE user_id=?"],
+    ["measurements", "SELECT id,day,weight_g,waist_mm,chest_mm,hips_mm,note,photo_data,created_at FROM athlete_measurements WHERE user_id=? ORDER BY day,created_at"],
     ["coachProfile", "SELECT specialty,bio FROM coach_profiles WHERE user_id=?"],
     ["habits", "SELECT id,title,created_at FROM habits WHERE user_id=?"],
     ["habitDays", "SELECT d.habit_id,d.day FROM habit_days d JOIN habits h ON h.id=d.habit_id WHERE h.user_id=?"],
@@ -1441,7 +1511,7 @@ async function ironAi({ db, account, path, method, read, cloudAI, cloudAIDailyLi
     const row = await activeProgramRow();
     if (!row || (input.programId && input.programId !== row.id)) return fail("missing", 404);
     const workoutId = crypto.randomUUID();
-    await db.prepare("INSERT INTO workouts VALUES (?,?,?,?,?,?,?)").bind(workoutId, user, row.title, input.minutes, input.date, Date.now(), row.id).run();
+    await db.prepare("INSERT INTO workouts (id,user_id,title,minutes,completed_on,created_at,source_id,rpe) VALUES (?,?,?,?,?,?,?,?)").bind(workoutId, user, row.title, input.minutes, input.date, Date.now(), row.id, input.exertion).run();
     const action = input.exertion >= 8 ? "deload_next" : input.exertion <= 4 ? "progress_next" : "hold";
     const plan = JSON.parse(row.plan_json);
     plan.adjustments = [...(plan.adjustments ?? []), { date: input.date, exertion: input.exertion, fatigue: whole(input.fatigue, 0, 3) ? input.fatigue : 0, action }];
@@ -1672,11 +1742,19 @@ var equipment = ["bodyweight", "dumbbells"];
 var unpack = /* @__PURE__ */ __name((row) => ({ ...row, items: JSON.parse(row.items) }), "unpack");
 var dateOffset = /* @__PURE__ */ __name((days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10), "dateOffset");
 var pack = /* @__PURE__ */ __name((items) => {
-  if (!Array.isArray(items) || !items.length || items.length > 12) return null;
+  if (!Array.isArray(items) || !items.length || items.length > 20) return null;
   const clean = [];
   for (const row of items) {
-    if (!row || typeof row.exercise !== "string" || !ids2.has(row.exercise) || !whole(row.sets, 1, 10) || !whole(row.reps, 1, 100) || !whole(row.rest, 0, 600)) return null;
-    clean.push({ exercise: row.exercise, sets: row.sets, reps: row.reps, rest: row.rest });
+    if (!row || typeof row.exercise !== "string" || !ids2.has(row.exercise) || !whole(row.rest, 0, 600)) return null;
+    const hasSeconds = row.seconds !== undefined && row.seconds !== null;
+    if (hasSeconds ? !whole(row.seconds, 0, 3600) : !whole(row.reps, 1, 100)) return null;
+    if (row.reps !== undefined && row.reps !== null && !whole(row.reps, 0, 100)) return null;
+    if (row.weightGrams !== undefined && row.weightGrams !== null && !whole(row.weightGrams, 0, 1e6)) return null;
+    const item = { exercise: row.exercise, sets: row.sets, reps: row.reps ?? 0, rest: row.rest };
+    if (!whole(item.sets, 1, 10)) return null;
+    if (hasSeconds) item.seconds = row.seconds;
+    if (row.weightGrams !== undefined && row.weightGrams !== null) item.weightGrams = row.weightGrams;
+    clean.push(item);
   }
   return JSON.stringify(clean);
 }, "pack");
@@ -1685,7 +1763,7 @@ async function training({ db, account, path, method, read, localModelKey, modelG
   if (!account) return fail("unauthorized", 401);
   const user = account.id;
   const role = account.role;
-  const profile = /* @__PURE__ */ __name(() => db.prepare("SELECT goal,level,equipment FROM athlete_profiles WHERE user_id=?").bind(user), "profile");
+  const profile = /* @__PURE__ */ __name(() => db.prepare("SELECT goal,level,equipment,height_cm,target_weight_g,space,units FROM athlete_profiles WHERE user_id=?").bind(user), "profile");
   if (path === "/api/v1/training/profile") {
     if (role !== "athlete") return fail("role", 403);
     if (method === "GET") {
@@ -1697,8 +1775,20 @@ async function training({ db, account, path, method, read, localModelKey, modelG
       const input = await read();
       const [goal, level2, gear] = [text(input.goal), text(input.level), text(input.equipment)];
       if (!goals.includes(goal) || !levels.includes(level2) || !equipment.includes(gear)) return fail("invalid", 400);
-      await db.prepare("INSERT INTO athlete_profiles VALUES (?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET goal=excluded.goal,level=excluded.level,equipment=excluded.equipment").bind(user, goal, level2, gear).run();
-      return json({ profile: { goal, level: level2, equipment: gear } });
+      const current = await profile().first();
+      const optInt = (value, fallback, min, max) => value === undefined ? fallback : value === null ? null : whole(value, min, max) ? value : undefined;
+      const heightCm = optInt(input.heightCm, current?.height_cm ?? null, 50, 250);
+      const targetWeightGrams = optInt(input.targetWeightGrams, current?.target_weight_g ?? null, 20000, 500000);
+      const space = input.space === undefined ? current?.space ?? null : input.space === null ? null : ["small", "medium", "large"].includes(input.space) ? input.space : undefined;
+      const units = input.units === undefined ? current?.units ?? "metric" : ["metric", "imperial"].includes(input.units) ? input.units : undefined;
+      if (heightCm === undefined || targetWeightGrams === undefined || space === undefined || units === undefined) return fail("invalid", 400);
+      if (targetWeightGrams !== null && targetWeightGrams !== (current?.target_weight_g ?? null)) {
+        const aiRow = await db.prepare("SELECT birth_year FROM ai_profiles WHERE user_id=?").bind(user).first();
+        const age = aiRow?.birth_year ? new Date().getUTCFullYear() - aiRow.birth_year : null;
+        if (age === null || age < 18) return fail("age_required", 403);
+      }
+      await db.prepare("INSERT INTO athlete_profiles (user_id,goal,level,equipment,height_cm,target_weight_g,space,units) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET goal=excluded.goal,level=excluded.level,equipment=excluded.equipment,height_cm=excluded.height_cm,target_weight_g=excluded.target_weight_g,space=excluded.space,units=excluded.units").bind(user, goal, level2, gear, heightCm, targetWeightGrams, space, units).run();
+      return json({ profile: { goal, level: level2, equipment: gear, height_cm: heightCm, target_weight_g: targetWeightGrams, space, units } });
     }
   }
   if (path === "/api/v1/training/plans") {
@@ -1755,8 +1845,27 @@ async function training({ db, account, path, method, read, localModelKey, modelG
     return existing ? json({ ok: true }) : fail("missing", 404);
   }
   if (path === "/api/v1/training/analytics" && method === "GET") {
-    const { results } = await db.prepare("SELECT completed_on day,SUM(minutes) minutes,COUNT(*) sessions FROM workouts WHERE user_id=? AND completed_on BETWEEN ? AND ? GROUP BY completed_on ORDER BY completed_on").bind(user, dateOffset(-89), dateOffset(0)).all();
-    return json({ days: results });
+    const [daysData, volumeData, recordsData, exerciseLoad, weightData] = await db.batch([
+      db.prepare("SELECT completed_on day,SUM(minutes) minutes,COUNT(*) sessions FROM workouts WHERE user_id=? AND completed_on BETWEEN ? AND ? GROUP BY completed_on ORDER BY completed_on").bind(user, dateOffset(-89), dateOffset(0)),
+      db.prepare(`SELECT w.completed_on day,COUNT(s.id) sets,COALESCE(SUM(s.reps),0) reps,COALESCE(SUM(s.reps*s.weight_grams),0)/1000 volume_kg
+        FROM workouts w JOIN workout_sets s ON s.workout_id=w.id WHERE w.user_id=? AND w.completed_on BETWEEN ? AND ? GROUP BY w.completed_on ORDER BY w.completed_on`).bind(user, dateOffset(-89), dateOffset(0)),
+      db.prepare(`SELECT s.exercise_id,MAX(s.weight_grams) max_weight_grams,MAX(s.reps) max_reps,COUNT(*) recorded_sets
+        FROM workout_sets s JOIN workouts w ON w.id=s.workout_id WHERE w.user_id=? GROUP BY s.exercise_id ORDER BY s.exercise_id`).bind(user),
+      db.prepare(`SELECT s.exercise_id,COUNT(*) sets,COALESCE(SUM(s.reps*s.weight_grams),0)/1000 volume_kg
+        FROM workout_sets s JOIN workouts w ON w.id=s.workout_id WHERE w.user_id=? GROUP BY s.exercise_id`).bind(user),
+      db.prepare("SELECT day,weight_g FROM athlete_measurements WHERE user_id=? AND weight_g IS NOT NULL ORDER BY day,created_at").bind(user)
+    ]);
+    const groupOf = new Map(exercises.map((item) => [item.id, item.group ?? item.muscles?.[0] ?? "cardio"]));
+    const muscleMap = new Map();
+    for (const row of exerciseLoad.results) {
+      const group = groupOf.get(row.exercise_id) ?? "cardio";
+      const entry = muscleMap.get(group) ?? { group, sets: 0, volume_kg: 0 };
+      entry.sets += row.sets; entry.volume_kg += row.volume_kg;
+      muscleMap.set(group, entry);
+    }
+    const totalSessions = daysData.results.reduce((sum, row) => sum + row.sessions, 0);
+    const totalMinutes = daysData.results.reduce((sum, row) => sum + row.minutes, 0);
+    return json({ days: daysData.results, volume: volumeData.results, records: recordsData.results, muscleLoad: [...muscleMap.values()], weightHistory: weightData.results, totals: { sessions: totalSessions, minutes: totalMinutes } });
   }
   if (path === "/api/v1/training/guidance" && method === "POST") {
     const input = await read();
@@ -2558,7 +2667,7 @@ var worker_default = {
         if (!account) return fail2("unauthorized", 401);
         if (method === "GET") {
           const [history, totals] = await DB.batch([
-            DB.prepare(`SELECT w.id,w.title,w.minutes,w.completed_on,r.seq syncVersion
+            DB.prepare(`SELECT w.id,w.title,w.minutes,w.completed_on,w.rpe,w.notes,r.seq syncVersion
               FROM workouts w JOIN sync_records r ON r.user_id=w.user_id AND r.entity='workout' AND r.record_id=w.id
               WHERE w.user_id=? ORDER BY w.completed_on DESC,w.created_at DESC LIMIT 100`).bind(account.id),
             DB.prepare("SELECT COUNT(*) sessions,COALESCE(SUM(minutes),0) minutes FROM workouts WHERE user_id=?").bind(account.id)
@@ -2570,9 +2679,31 @@ var worker_default = {
         const day2 = field(input, "date");
         const minutes = input.minutes;
         if (!title || title.length > 120 || typeof minutes !== "number" || !Number.isInteger(minutes) || minutes < 1 || minutes > 600 || !/^\d{4}-\d{2}-\d{2}$/.test(day2) || !Number.isFinite(Date.parse(day2)) || new Date(day2).toISOString().slice(0, 10) !== day2) return fail2("invalid", 400);
-        const id = crypto.randomUUID();
-        await DB.prepare("INSERT INTO workouts (id,user_id,title,minutes,completed_on,created_at) VALUES (?,?,?,?,?,?)").bind(id, account.id, title, minutes, day2, Date.now()).run();
-        return json2({ workout: { id, title, minutes, completed_on: day2 } }, 201);
+        const rpe = input.rpe === null || input.rpe === undefined ? null : input.rpe;
+        const notes = typeof input.notes === "string" && input.notes.length <= 500 ? input.notes || null : null;
+        if (rpe !== null && (!Number.isInteger(rpe) || rpe < 1 || rpe > 10)) return fail2("invalid", 400);
+        if (input.notes !== undefined && input.notes !== null && typeof input.notes !== "string") return fail2("invalid", 400);
+        const wantedId = typeof input.id === "string" && /^[a-f0-9-]{36}$/.test(input.id) ? input.id : crypto.randomUUID();
+        let sourceId = null;
+        if (typeof input.sourceId === "string" && /^[a-f0-9-]{36}$/.test(input.sourceId)) {
+          const linked = await DB.prepare("SELECT 1 FROM training_plans WHERE id=? AND owner_id=? UNION ALL SELECT 1 FROM plan_assignments WHERE id=? AND athlete_id=? UNION ALL SELECT 1 FROM ai_programs WHERE id=? AND user_id=? LIMIT 1").bind(input.sourceId, account.id, input.sourceId, account.id, input.sourceId, account.id).first();
+          if (!linked) return fail2("missing", 404);
+          sourceId = input.sourceId;
+        }
+        let created = null;
+        try {
+          created = await DB.prepare("INSERT INTO workouts (id,user_id,title,minutes,completed_on,created_at,rpe,notes,source_id) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING RETURNING id,title,minutes,completed_on,rpe,notes").bind(wantedId, account.id, title, minutes, day2, Date.now(), rpe, notes, sourceId).first();
+        } catch {
+          created = null;
+        }
+        if (created) return json2({ workout: created }, 201);
+        const existing = await DB.prepare("SELECT id,title,minutes,completed_on,rpe,notes FROM workouts WHERE id=? AND user_id=?").bind(wantedId, account.id).first();
+        if (existing) return json2({ workout: existing });
+        if (sourceId) {
+          const sameDay = await DB.prepare("SELECT id,title,minutes,completed_on,rpe,notes FROM workouts WHERE user_id=? AND source_id=? AND completed_on=?").bind(account.id, sourceId, day2).first();
+          if (sameDay) return json2({ workout: sameDay });
+        }
+        return fail2("conflict", 409);
       }
       if (path === "/api/v1/coach/profile" && ["GET", "PUT"].includes(method)) {
         if (!account) return fail2("unauthorized", 401);

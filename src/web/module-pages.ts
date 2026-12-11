@@ -1,6 +1,7 @@
 import type { ComponentType, createElement, ReactNode, useEffect, useRef, useState } from "react";
 import { ZeroEquipment } from "./zero-equipment.js";
 import { IronAiPanel } from "./iron-ai.js";
+import { AthleteCabinet } from "./athlete-cabinet.js";
 
 type LocaleReact = {
   createElement: typeof createElement;
@@ -28,7 +29,7 @@ interface ModuleMeta {
 
 const modules: ModuleMeta[] = [
   { key: "ai", path: "/ai", name: "IRON AI", status: "fullModule", descriptionKey: "aiCoach", image: "/ecosystem/ai.webp", targets: ["iron-ai-tools"] },
-  { key: "athlete", path: "/athlete", name: "IRON ATHLETE", status: "available", descriptionKey: "athleteDetail", image: "/ecosystem/athlete.webp", targets: [] },
+  { key: "athlete", path: "/athlete", name: "IRON ATHLETE", status: "athleteFull", descriptionKey: "athleteDetail", image: "/ecosystem/athlete.webp", targets: [] },
   { key: "coach", path: "/coach", name: "COACH CENTER", status: "partial", descriptionKey: "coachDetail", image: "/ecosystem/coach.webp", targets: ["coach-profile", "training-builder", "exercise-library", "iron-ai-tools"] },
   { key: "room", path: "/room", name: "IRON ROOM", status: "partial", descriptionKey: "roomDetail", image: "/ecosystem/room.webp", targets: ["rooms-title"] },
   { key: "social", path: "/social", name: "IRON SOCIAL", status: "partial", descriptionKey: "social", image: "/ecosystem/social.webp", targets: ["social-feed"] },
@@ -132,7 +133,9 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
         ? el(ZeroEquipment, { react, t, locale, api, accountId: account?.id ?? null, roundIcon })
         : mod === "ai"
           ? el(IronAiPanel, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "iron-ai-tools") })
-          : el("div", { className: "module-dashboard", "data-module": mod }, children),
+          : mod === "athlete"
+            ? el(AthleteCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "athlete-cabinet") })
+            : el("div", { className: "module-dashboard", "data-module": mod }, children),
     ),
   );
 }
@@ -176,7 +179,7 @@ export function PlatformCards({ react, t, role, navigate, icons }: PlatformCards
     ),
     el("article", { id: "athlete", className: "eco-split athlete-banner" },
       el("div", { className: "eco-editorial" },
-        state("available"),
+        state("athleteFull"),
         emblem(icons.athlete),
         el("h3", null, "IRON ATHLETE"),
         el("p", null, t("athleteDetail")),
