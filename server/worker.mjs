@@ -1,5 +1,6 @@
 import { accountMailLocale, accountMailMessage } from "./mail/account-message.mjs";
 import { juniorRoute, registrationAgeError } from "./junior.mjs";
+import { socialRoute } from "./social.mjs";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -308,8 +309,8 @@ var strings = {
   log: ["\u0417\u0430\u043F\u0438\u0441\u0443\u0439 \u0442\u0440\u0435\u043D\u0443\u0432\u0430\u043D\u043D\u044F \u0442\u0430 \u0432\u0456\u0434\u0441\u0442\u0435\u0436\u0443\u0439 \u0457\u0445 \u0442\u0440\u0438\u0432\u0430\u043B\u0456\u0441\u0442\u044C.", "Log your workouts and track training time.", "\u0417\u0430\u043F\u0438\u0441\u044B\u0432\u0430\u0439 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0438 \u0438 \u043E\u0442\u0441\u043B\u0435\u0436\u0438\u0432\u0430\u0439 \u0438\u0445 \u0434\u043B\u0438\u0442\u0435\u043B\u044C\u043D\u043E\u0441\u0442\u044C.", "\u8A18\u9304\u8A13\u7DF4\u4E26\u8FFD\u8E64\u904B\u52D5\u6642\u9593\u3002"],
   coachText: ["\u0420\u043E\u0431\u043E\u0447\u0438\u0439 \u043F\u0440\u043E\u0441\u0442\u0456\u0440 \u0434\u043B\u044F \u0432\u0435\u0434\u0435\u043D\u043D\u044F \u0441\u043F\u043E\u0440\u0442\u0441\u043C\u0435\u043D\u0456\u0432 \u0456 \u043F\u0440\u043E\u0433\u0440\u0430\u043C.", "A workspace for managing athletes and programs.", "\u0420\u0430\u0431\u043E\u0447\u0435\u0435 \u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0441\u0442\u0432\u043E \u0434\u043B\u044F \u0432\u0435\u0434\u0435\u043D\u0438\u044F \u0441\u043F\u043E\u0440\u0442\u0441\u043C\u0435\u043D\u043E\u0432 \u0438 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u043C.", "\u7BA1\u7406\u904B\u52D5\u54E1\u8207\u8A13\u7DF4\u8A08\u756B\u7684\u5DE5\u4F5C\u5340\u3002"],
   room: ["\u041F\u0440\u0438\u0432\u0430\u0442\u043D\u0456 \u0442\u0440\u0435\u043D\u0435\u0440\u0441\u044C\u043A\u0456 \u0441\u043F\u0456\u043B\u044C\u043D\u043E\u0442\u0438.", "Private coaching communities.", "\u0417\u0430\u043A\u0440\u044B\u0442\u044B\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u0441\u0442\u0432\u0430 \u0442\u0440\u0435\u043D\u0435\u0440\u043E\u0432.", "\u79C1\u4EBA\u6559\u7DF4\u793E\u7FA4\u3002"],
-  social: ["\u0417\u0432\u2019\u044F\u0437\u043A\u0438 \u0442\u0430 \u043E\u0431\u043C\u0456\u043D \u0434\u043E\u0441\u0432\u0456\u0434\u043E\u043C \u043C\u0456\u0436 \u0441\u043F\u043E\u0440\u0442\u0441\u043C\u0435\u043D\u0430\u043C\u0438.", "Connections and knowledge sharing between athletes.", "\u0421\u0432\u044F\u0437\u0438 \u0438 \u043E\u0431\u043C\u0435\u043D \u043E\u043F\u044B\u0442\u043E\u043C \u043C\u0435\u0436\u0434\u0443 \u0441\u043F\u043E\u0440\u0442\u0441\u043C\u0435\u043D\u0430\u043C\u0438.", "\u904B\u52D5\u54E1\u4E4B\u9593\u7684\u4EA4\u6D41\u8207\u7D93\u9A57\u5206\u4EAB\u3002"],
-  arenaText: ["\u041F\u043E\u0434\u0456\u0457 \u0442\u0430 \u0441\u043F\u043E\u0440\u0442\u0438\u0432\u043D\u0456 \u0432\u0438\u043A\u043B\u0438\u043A\u0438.", "Sporting events and challenges.", "\u0421\u043E\u0431\u044B\u0442\u0438\u044F \u0438 \u0441\u043F\u043E\u0440\u0442\u0438\u0432\u043D\u044B\u0435 \u0432\u044B\u0437\u043E\u0432\u044B.", "\u9AD4\u80B2\u6D3B\u52D5\u8207\u6311\u6230\u3002"],
+  social: ["IRON SOCIAL \u2014 \u0441\u043f\u043e\u0440\u0442\u0438\u0432\u043d\u0430 \u0441\u043e\u0446\u0456\u0430\u043b\u044c\u043d\u0430 \u043c\u0435\u0440\u0435\u0436\u0430 \u0434\u043b\u044f \u0441\u043f\u043e\u0440\u0442\u0441\u043c\u0435\u043d\u0456\u0432 \u0456 \u0442\u0440\u0435\u043d\u0435\u0440\u0456\u0432. \u0421\u043f\u0456\u043b\u043a\u0443\u0432\u0430\u043d\u043d\u044f, \u0441\u043f\u043e\u0440\u0442\u0438\u0432\u043d\u0456 \u043f\u0443\u0431\u043b\u0456\u043a\u0430\u0446\u0456\u0457, \u0434\u043e\u0441\u044f\u0433\u043d\u0435\u043d\u043d\u044f, \u043f\u043e\u0448\u0443\u043a \u043e\u0434\u043d\u043e\u0434\u0443\u043c\u0446\u0456\u0432, \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u043b\u044c\u043d\u0456 \u043f\u043e\u0432\u0456\u0434\u043e\u043c\u043b\u0435\u043d\u043d\u044f \u0442\u0430 \u0440\u043e\u0437\u0432\u0438\u0442\u043e\u043a \u0441\u043f\u043e\u0440\u0442\u0438\u0432\u043d\u043e\u0457 \u0441\u043f\u0456\u043b\u044c\u043d\u043e\u0442\u0438", "IRON SOCIAL \u2014 a sports social network for athletes and coaches. Communication, sports posts, achievements, finding like-minded people, personal messages and a growing sports community.", "IRON SOCIAL \u2014 \u0441\u043f\u043e\u0440\u0442\u0438\u0432\u043d\u0430\u044f \u0441\u043e\u0446\u0438\u0430\u043b\u044c\u043d\u0430\u044f \u0441\u0435\u0442\u044c \u0434\u043b\u044f \u0441\u043f\u043e\u0440\u0442\u0441\u043c\u0435\u043d\u043e\u0432 \u0438 \u0442\u0440\u0435\u043d\u0435\u0440\u043e\u0432. \u041e\u0431\u0449\u0435\u043d\u0438\u0435, \u0441\u043f\u043e\u0440\u0442\u0438\u0432\u043d\u044b\u0435 \u043f\u0443\u0431\u043b\u0438\u043a\u0430\u0446\u0438\u0438, \u0434\u043e\u0441\u0442\u0438\u0436\u0435\u043d\u0438\u044f, \u043f\u043e\u0438\u0441\u043a \u0435\u0434\u0438\u043d\u043e\u043c\u044b\u0448\u043b\u0435\u043d\u043d\u0438\u043a\u043e\u0432, \u043b\u0438\u0447\u043d\u044b\u0435 \u0441\u043e\u043e\u0431\u0449\u0435\u043d\u0438\u044f \u0438 \u0440\u0430\u0437\u0432\u0438\u0442\u0438\u0435 \u0441\u043f\u043e\u0440\u0442\u0438\u0432\u043d\u043e\u0433\u043e \u0441\u043e\u043e\u0431\u0449\u0435\u0441\u0442\u0432\u0430", "IRON SOCIAL \u2014 \u9ad4\u80b2\u793e\u4ea4\u7db2\u8def\uff0c\u9023\u7d50\u904b\u52d5\u54e1\u8207\u6559\u7df4\u3002\u6e9d\u901a\u3001\u9ad4\u80b2\u8cbc\u6587\u3001\u6210\u5c31\u3001\u5c0b\u627e\u5fd7\u540c\u9053\u5408\u8005\u3001\u500b\u4eba\u8a0a\u606f\u8207\u9ad4\u80b2\u793e\u7fa4\u767c\u5c55"],
+  socialFull: ["\u041f\u043e\u0432\u043d\u043e\u0446\u0456\u043d\u043d\u0430 \u0441\u043f\u043e\u0440\u0442\u0438\u0432\u043d\u0430 \u0441\u043e\u0446\u0456\u0430\u043b\u044c\u043d\u0430 \u043c\u0435\u0440\u0435\u0436\u0430", "Full sports social network", "\u041f\u043e\u043b\u043d\u043e\u0446\u0435\u043d\u043d\u0430\u044f \u0441\u043f\u043e\u0440\u0442\u0438\u0432\u043d\u0430\u044f \u0441\u043e\u0446\u0438\u0430\u043b\u044c\u043d\u0430\u044f \u0441\u0435\u0442\u044c", "\u5b8c\u6574\u7684\u9ad4\u80b2\u793e\u4ea4\u7db2\u8def"], socialSlogan: ["\u0422\u0432\u043e\u044f \u0441\u0438\u043b\u0430 \u043e\u0431\u2019\u0454\u0434\u043d\u0443\u0454", "Your strength unites", "\u0422\u0432\u043e\u044f \u0441\u0438\u043b\u0430 \u043e\u0431\u044a\u0435\u0434\u0438\u043d\u044f\u0435\u0442", "\u4f60\u7684\u529b\u91cf\u51dd\u805a\u4eba\u5fc3"], arenaText: ["\u041F\u043E\u0434\u0456\u0457 \u0442\u0430 \u0441\u043F\u043E\u0440\u0442\u0438\u0432\u043D\u0456 \u0432\u0438\u043A\u043B\u0438\u043A\u0438.", "Sporting events and challenges.", "\u0421\u043E\u0431\u044B\u0442\u0438\u044F \u0438 \u0441\u043F\u043E\u0440\u0442\u0438\u0432\u043D\u044B\u0435 \u0432\u044B\u0437\u043E\u0432\u044B.", "\u9AD4\u80B2\u6D3B\u52D5\u8207\u6311\u6230\u3002"],
   ecoText: ["\u0421\u043F\u043E\u0440\u0442\u0438\u0432\u043D\u0456 \u0456\u043D\u0456\u0446\u0456\u0430\u0442\u0438\u0432\u0438 \u0434\u043B\u044F \u0434\u043E\u0432\u043A\u0456\u043B\u043B\u044F.", "Sports initiatives for the environment.", "\u0421\u043F\u043E\u0440\u0442\u0438\u0432\u043D\u044B\u0435 \u0438\u043D\u0438\u0446\u0438\u0430\u0442\u0438\u0432\u044B \u0434\u043B\u044F \u043E\u043A\u0440\u0443\u0436\u0430\u044E\u0449\u0435\u0439 \u0441\u0440\u0435\u0434\u044B.", "\u7D50\u5408\u904B\u52D5\u8207\u74B0\u5883\u4FDD\u8B77\u7684\u5021\u8B70\u3002"],
   zero: ["\u0422\u0440\u0435\u043D\u0443\u0432\u0430\u043D\u043D\u044F \u0431\u0435\u0437 \u043E\u0431\u043B\u0430\u0434\u043D\u0430\u043D\u043D\u044F.", "Training without equipment.", "\u0422\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0438 \u0431\u0435\u0437 \u043E\u0431\u043E\u0440\u0443\u0434\u043E\u0432\u0430\u043D\u0438\u044F.", "\u7121\u5668\u6750\u8A13\u7DF4\u3002"],
   will: ["\u0414\u0438\u0441\u0446\u0438\u043F\u043B\u0456\u043D\u0430 \u0442\u0430 \u0441\u043F\u043E\u0440\u0442\u0438\u0432\u043D\u0456 \u0437\u0432\u0438\u0447\u043A\u0438.", "Discipline and sporting habits.", "\u0414\u0438\u0441\u0446\u0438\u043F\u043B\u0438\u043D\u0430 \u0438 \u0441\u043F\u043E\u0440\u0442\u0438\u0432\u043D\u044B\u0435 \u043F\u0440\u0438\u0432\u044B\u0447\u043A\u0438.", "\u57F9\u990A\u81EA\u5F8B\u8207\u904B\u52D5\u7FD2\u6163\u3002"],
@@ -2528,7 +2529,11 @@ async function community({ db, account, path, method, read }, url) {
       const input = await read();
       const title = text(input.title), description = text(input.description);
       if (!title || title.length > 120 || !description || description.length > 500 || !day(input.date)) return fail("invalid", 400);
-      await db.prepare("INSERT INTO community_events (id,owner_id,kind,title,description,event_day) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), user, events[1], title, description, input.date).run();
+      const eventId = crypto.randomUUID();
+      await db.prepare("INSERT INTO community_events (id,owner_id,kind,title,description,event_day) VALUES (?,?,?,?,?,?)").bind(eventId, user, events[1], title, description, input.date).run();
+      const followers = (await db.prepare("SELECT follower_id FROM social_follows WHERE followee_id=?").bind(user).all()).results;
+      if (followers.length) await db.batch(followers.map((follower) => db.prepare("INSERT INTO social_notifications (id,user_id,actor_id,type,target_type,target_id,created_at,read_at) VALUES (?,?,?,?,?,?,?,NULL)")
+        .bind(crypto.randomUUID(), follower.follower_id, user, "event", "event", eventId, Date.now())));
       return json({ ok: true }, 201);
     }
   }
@@ -2627,17 +2632,20 @@ async function admin({ db, account, path, method, read, tokenHash, adminUserId, 
     return json({ counts: counts.results[0], reports: reports.results, events: events.results, audit: audit.results, accounts: accounts2.results });
   }
   if (path === "/api/v1/admin/operations" && method === "GET") {
-    const [reports, rooms, usage] = await db.batch([
+    const [reports, rooms, usage, socialReports] = await db.batch([
       db.prepare(`SELECT c.id,r.reason,c.body,r.created_at FROM comment_reports r
         JOIN community_comments c ON c.id=r.comment_id JOIN community_posts p ON p.id=c.post_id
         WHERE r.reviewed_at IS NULL AND c.hidden_at IS NULL AND p.hidden_at IS NULL ORDER BY r.created_at LIMIT 100`),
       db.prepare(`SELECT r.id,r.title,r.admission_paused,u.name owner,(SELECT COUNT(*) FROM room_members m WHERE m.room_id=r.id) members
         FROM rooms r JOIN users u ON u.id=r.owner_id ORDER BY r.title,r.id LIMIT 100`),
-      db.prepare("SELECT attempts FROM auth_budget WHERE bucket='model:cloud' AND expires_at>?").bind(now)
+      db.prepare("SELECT attempts FROM auth_budget WHERE bucket='model:cloud' AND expires_at>?").bind(now),
+      db.prepare(`SELECT r.id,r.target_type,r.target_id,r.category,r.reason,r.created_at,u.name reporter
+        FROM social_reports r JOIN users u ON u.id=r.reporter_id WHERE r.reviewed_at IS NULL ORDER BY r.created_at LIMIT 100`)
     ]);
     return json({
       database: "ok",
       commentReports: reports.results,
+      socialReports: socialReports.results,
       rooms: rooms.results,
       cloudCalls: Number(usage.results[0]?.attempts ?? 0)
     });
@@ -2665,7 +2673,38 @@ async function admin({ db, account, path, method, read, tokenHash, adminUserId, 
         AND EXISTS(SELECT 1 FROM comment_reports WHERE comment_id=? AND reviewed_at IS NULL)`).bind(now, comment, comment)] : [],
       db.prepare("UPDATE comment_reports SET reviewed_at=? WHERE comment_id=? AND reviewed_at IS NULL").bind(now, comment)
     ]);
+    if (decision === "hide" && results.at(-1)?.meta.changes) {
+      const authorRow = await db.prepare("SELECT author_id FROM community_comments WHERE id=?").bind(comment).first();
+      if (authorRow) await db.prepare("INSERT INTO social_notifications (id,user_id,actor_id,type,target_type,target_id,created_at,read_at) VALUES (?,?,?,?,?,?,?,NULL)")
+        .bind(crypto.randomUUID(), authorRow.author_id, account.id, "moderation", "comment", comment, now).run();
+    }
     return results.at(-1)?.meta.changes ? json({ ok: true }) : fail("missing", 404);
+  }
+  const socialReport = path.match(/^\/api\/v1\/admin\/social-reports\/([a-f0-9-]{36})$/)?.[1];
+  if (socialReport && method === "PUT") {
+    const decision = text((await read()).decision);
+    if (decision !== "hide" && decision !== "dismiss") return fail("invalid", 400);
+    const report = await db.prepare("SELECT reporter_id,target_type,target_id FROM social_reports WHERE id=? AND reviewed_at IS NULL").bind(socialReport).first();
+    if (!report) return fail("missing", 404);
+    await db.batch([
+      db.prepare("INSERT INTO admin_audit VALUES (?,?,?,?,?)").bind(crypto.randomUUID(), account.id, decision === "hide" ? "hide_social_report" : "dismiss_social_report", socialReport, now),
+      db.prepare("UPDATE social_reports SET reviewed_at=? WHERE id=?").bind(now, socialReport),
+    ]);
+    if (decision === "hide" && report.target_type === "profile") {
+      await db.batch([
+        db.prepare("INSERT INTO account_suspensions SELECT id,? FROM users WHERE id=? ON CONFLICT DO NOTHING").bind(now, report.target_id),
+        db.prepare("DELETE FROM sessions WHERE user_id=?").bind(report.target_id),
+        db.prepare("UPDATE mobile_sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL").bind(now, report.target_id),
+      ]);
+      await db.prepare("INSERT INTO social_notifications (id,user_id,actor_id,type,target_type,target_id,created_at,read_at) VALUES (?,?,?,?,?,?,?,NULL)")
+        .bind(crypto.randomUUID(), report.target_id, account.id, "moderation", "profile", report.target_id, now).run();
+    }
+    if (decision === "hide" && report.target_type === "message") {
+      await db.prepare("DELETE FROM social_messages WHERE id=?").bind(report.target_id).run();
+    }
+    await db.prepare("INSERT INTO social_notifications (id,user_id,actor_id,type,target_type,target_id,created_at,read_at) VALUES (?,?,?,?,?,?,?,NULL)")
+      .bind(crypto.randomUUID(), report.reporter_id, account.id, "moderation", "report", socialReport, now).run();
+    return json({ ok: true });
   }
   if (path === "/api/v1/admin/support" && method === "GET") {
     const { results } = await db.prepare("SELECT id,subject,body,created_at FROM support_requests WHERE closed_at IS NULL ORDER BY created_at,id LIMIT 50").all();
@@ -2708,6 +2747,11 @@ async function admin({ db, account, path, method, read, tokenHash, adminUserId, 
       db.prepare(`UPDATE ${table} SET ${visible}=? WHERE id=? AND ${visible} IS NULL${guard}`).bind(now, ...parameters),
       ...kind === "posts" ? [db.prepare("UPDATE post_reports SET reviewed_at=? WHERE post_id=? AND reviewed_at IS NULL").bind(now, id)] : []
     ]);
+    if (kind === "posts" && changes[1].meta.changes) {
+      const authorRow = await db.prepare("SELECT author_id FROM community_posts WHERE id=?").bind(id).first();
+      if (authorRow) await db.prepare("INSERT INTO social_notifications (id,user_id,actor_id,type,target_type,target_id,created_at,read_at) VALUES (?,?,?,?,?,?,?,NULL)")
+        .bind(crypto.randomUUID(), authorRow.author_id, account.id, "moderation", "post", id, now).run();
+    }
     return changes[1].meta.changes ? json({ ok: true }) : fail("missing", 404);
   }
   return fail("missing", 404);
@@ -2958,7 +3002,7 @@ var worker_default = {
       const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: AI, cloudAIDailyLimit: IRON_AI_DAILY_LIMIT, aiModels: IRON_AI_MODELS, geminiTrial: !requireAge && IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT };
       const juniorResponse = await juniorRoute(context, { enabled: juniorEnabled, required: requireAge });
       if (juniorResponse) return juniorResponse;
-      const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await willCabinet(context, url) ?? await level(context) ?? await training(context) ?? await ironAi(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await community(context, url) ?? await admin(context);
+      const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await willCabinet(context, url) ?? await level(context) ?? await training(context) ?? await ironAi(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await socialRoute(context, url) ?? await community(context, url) ?? await admin(context);
       if (moduleResponse) return moduleResponse;
       if (path === "/api/v1/me" && method === "GET") return json2({ account: account || null });
       if (path === "/api/v1/workouts" && ["GET", "POST"].includes(method)) {

@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { checkAthleteFlow } from "./web-athlete-flow.mjs";
 import { checkAccountLocales } from "./web-account-locales.mjs";
 import { checkWebModules } from "./web-module-scenarios.mjs";
+import { checkWebSocial } from "./web-social-flow.mjs";
 import { Miniflare } from "miniflare";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { createGeminiWorker } from "../server/ai/gemini-worker.ts";
@@ -295,6 +296,7 @@ print(json.dumps(statements))
     const appOrigin = await runtime.ready;
     await checkAthleteFlow(api, db, { web, otherWeb, origin: appOrigin });
     await checkWebModules(api, db, mailToken, { user, web, otherWeb, appOrigin, adminCookie: adminFixture.cookie });
+    if (process.argv.includes("--social")) await checkWebSocial(api, db, mailToken, { web, otherWeb, other, appOrigin });
     await checkAccountLocales(appOrigin, mailLink);
 
     const restored = await api("login", 200, { data: other });

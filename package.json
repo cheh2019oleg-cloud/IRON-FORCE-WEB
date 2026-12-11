@@ -16,7 +16,8 @@
     "test:information": "node tools/check-information-pages.mjs",
     "test:metadata": "node tools/check-public-metadata.mjs",
     "test:iron-ai": "node --test tools/iron-ai.test.mjs",
-    "test:service-worker": "node --test tools/service-worker.test.mjs"
+    "test:service-worker": "node --test tools/service-worker.test.mjs",
+    "test:social": "node tools/social.test.mjs"
   },
   "devDependencies": {
     "@types/react": "19.3.3",
