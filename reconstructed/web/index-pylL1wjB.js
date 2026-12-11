@@ -15265,12 +15265,7 @@ var et = w($e),
       `以自訂名稱與介紹建立私人房間，成員可用代碼加入。`,
     ],
     roomAccess: [`До кімнат`, `Open rooms`, `К комнатам`, `開啟房間`],
-    ecoDetail: [
-      `Тренування на природі та спільні ініціативи з догляду за спортивними маршрутами.`,
-      `Train outdoors and join community initiatives to care for the trails we use.`,
-      `Тренировки на природе и совместные инициативы по уходу за спортивными маршрутами.`,
-      `在戶外訓練，並參與維護運動路線的社群倡議。`,
-    ],
+    ecoFull:["Повноцінна спортивно-екологічна платформа","Full sports-and-ecology platform","Полноценная спортивно-экологическая платформа","完整運動與環保平台"],ecoSlogan:["Сильне тіло. Чиста планета. Спільне майбутнє","Strong body. Clean planet. Shared future","Сильное тело. Чистая планета. Общее будущее","強健身體。乾淨地球。共同未來"],ecoDetail:["IRON ECO — екологічний напрямок IRON FORCE, що поєднує спорт, відповідальне ставлення до природи, екологічні завдання, волонтерство, командні ініціативи та персональний внесок у майбутнє планети","IRON ECO — the environmental direction of IRON FORCE, combining sport, responsible care for nature, eco tasks, volunteering, team initiatives and a personal contribution to the planet's future","IRON ECO — экологическое направление IRON FORCE, объединяющее спорт, ответственное отношение к природе, экологические задания, волонтёрство, командные инициативы и личный вклад в будущее планеты","IRON ECO — IRON FORCE 的環保方向，結合運動、對自然負責的態度、環保任務、志願服務、團隊倡議與個人對地球未來的貢獻"],
     zeroSlogan: [
       `Для спорту не потрібен спортзал. Потрібна воля.`,
       `Sport doesn’t need a gym. It takes willpower.`,

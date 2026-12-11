@@ -8,6 +8,7 @@ import { checkAccountLocales } from "./web-account-locales.mjs";
 import { checkWebModules } from "./web-module-scenarios.mjs";
 import { checkWebSocial } from "./web-social-flow.mjs";
 import { checkWebArena } from "./web-arena-flow.mjs";
+import { checkWebEco } from "./web-eco-flow.mjs";
 import { Miniflare } from "miniflare";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { createGeminiWorker } from "../server/ai/gemini-worker.ts";
@@ -299,6 +300,7 @@ print(json.dumps(statements))
     await checkWebModules(api, db, mailToken, { user, web, otherWeb, appOrigin, adminCookie: adminFixture.cookie });
     if (process.argv.includes("--social")) await checkWebSocial(api, db, mailToken, { web, otherWeb, other, appOrigin });
     if (process.argv.includes("--arena")) await checkWebArena(api, db, mailToken, { web, otherWeb, other, appOrigin });
+    if (process.argv.includes("--eco")) await checkWebEco(api, db, mailToken, { web, otherWeb, other, appOrigin });
     await checkAccountLocales(appOrigin, mailLink);
 
     const restored = await api("login", 200, { data: other });
