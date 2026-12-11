@@ -43,3 +43,23 @@ WEB-реалізація IRON SOCIAL 1.0.0 додала endpoint-и під чи�
 - Внутрішні посилання для Android deep link: `https://broadsai.pp.ua/social?post={id}` і `?user={id}`.
 
 Android-клієнт для повноцінного нативного SOCIAL потребує екранів стрічки/профілю/пошуку/діалогів/сповіщень за цими контрактами; до того WEB-кабінет `/social` доступний у WebView за чинною мобільною сесією. Sync V2 соціальні сутності не синхронізує (стрічка, діалоги й сповіщення — серверний стан).
+
+## IRON ARENA API для Android · 11 грудня 2026
+
+WEB-реалізація IRON ARENA 1.0.0 додала серверні endpoint-и `/api/v1/arena/*` (сесія як у решти WEB, роль із акаунта; 401 без сесії):
+
+- Огляд: `GET /overview` (`counts{myEvents,myEntries,pendingReviews,achievements}`, `upcoming[]`, `recentAchievements[]`, `prefs`). Події: `GET /events?format=&status=&q=&mine=1&entered=1&limit=&cursor=`, `POST /events`, `GET/PUT/DELETE /events/{id}` (DELETE лише чернетка власника), `POST /events/{id}/transition {status}` (лише власник; ланцюг draft→registration→reg_closed→active→reviewing→finished, cancelled із будь-якого незавершеного; finished заборонено за pending/disputed результатів).
+- Створення: тренер — будь-який формат, спортсмен — лише `challenge` (400 інакше). Поля: `title(2..120), description≤1000, rules≤1500, discipline, format, difficulty, unit, winnerCriteria(high|low), startsOn, endsOn, regOpensOn?, regClosesOn?, maxParticipants?(2..100000), targetValue? (у відображуваній одиниці: kg — у кілограмах, kilometers — у кілометрах), teamMode, roomId?, invitedUserId?`.
+- Участь: `POST/DELETE /events/{id}/entry {teamId?}` (лише під час registration; неповнолітні без roomId — 403 `minor`; повна подія — 409 `full`; прострочене запрошення/приватна подія — 404). `GET /events/{id}/entries`.
+- Результати: `GET/PUT /events/{id}/result`. PUT лише під час active і лише учаснику: `{source:"manual", value}` (kg — у кг, зберігається в грамах; kilometers — у км, зберігається в метрах; інші одиниці — цілі; серверні ліміти проти абсурдних величин) або `{source:"workout", workoutId}` — значення рахує сервер із власного тренування (reps=`SUM(workout_sets.reps)`, kg=`MAX(weight_grams)`, minutes=`workouts.minutes`), клієнтському `value` не довіряти. Оскарження: `POST /events/{id}/result/dispute {note}` — один раз для відхиленого результату.
+- Перевірка організатором: `GET /events/{id}/reviews?state=pending|disputed|verified|rejected`, `POST /events/{id}/results/{userId}/review {decision:verify|reject, reason}` (власник не може перевірити власний результат — 409; reject без причини — 400), `GET /events/{id}/results/{userId}/history` (учасник або власник).
+- Рейтинги: `GET /events/{id}/ranking` і `GET /events/{id}/team-ranking` — лише `verified`, місця за схемою 1224 за нічиїх; неповнолітні та користувачі з `showInRankings=false` виключені.
+- Марафони: `GET/POST /events/{id}/tasks {dayOffset 0..366, title, description}` (лише власник, формат marathon, унікальний день), `POST /events/{id}/tasks/{taskId}/done` (учасник під час active).
+- Команди: `POST /teams {name, emblem≤8, description}`, `GET /teams/mine`, `GET/PUT /teams/{id}` (PUT — капітан), `GET /teams/{id}/members`, `DELETE /teams/{id}/members/{userId|me}` (капітан собі — 409), `POST /teams/{id}/invite {userId}` (капітан), `POST /teams/{id}/request` (собі), `GET /teams/requests/mine`, `GET /teams/{id}/requests` (капітан), `POST /teams/{id}/requests/{requestId}/decide {decision:accept|decline}` (invite вирішує запрошений, request — капітан).
+- Досягнення: `GET /achievements/mine` (`first_entry|first_finish|first_win|podium|marathon_done|challenge_done|team_achievement|personal_record` — лише за фактами), `POST /achievements/{id}/publish` (один раз; публікація `kind=achievement` у стрічку SOCIAL), `GET /profiles/{userId}/achievements`.
+- Тренування для результату: `GET /workouts/mine` (останні 30: `id,title,minutes,completedOn,reps,maxGrams`).
+- Налаштування: `GET/PUT /prefs {showInRankings, notifyResults}`.
+- Сповіщення: чинна таблиця `social_notifications`, `type=event`, `target_type=arena_event|arena_team`.
+- Ліміти (429, вікно 60 с): створення 30, участь 30, результат 20, оскарження 20, перевірка 60, переходи 30, команди 30, завдання 60, публікація 10 — на акаунт.
+
+Android-клієнт для повноцінного нативного ARENA потребує екранів подій/участі/результатів/рейтингів/команд/досягнень за цими контрактами; до того WEB-кабінет `/arena` доступний у WebView за чинною мобільною сесією. Sync V2 сутності ARENA не синхронізує.
