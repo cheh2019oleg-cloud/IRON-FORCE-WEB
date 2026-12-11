@@ -1,5 +1,6 @@
 import type { ComponentType, createElement, ReactNode, useEffect, useRef, useState } from "react";
 import { ZeroEquipment } from "./zero-equipment.js";
+import { IronAiPanel } from "./iron-ai.js";
 
 type LocaleReact = {
   createElement: typeof createElement;
@@ -26,7 +27,7 @@ interface ModuleMeta {
 }
 
 const modules: ModuleMeta[] = [
-  { key: "ai", path: "/ai", name: "IRON AI", status: "development", descriptionKey: "aiCoach", image: "/ecosystem/ai.webp", targets: ["iron-ai-tools"] },
+  { key: "ai", path: "/ai", name: "IRON AI", status: "fullModule", descriptionKey: "aiCoach", image: "/ecosystem/ai.webp", targets: ["iron-ai-tools"] },
   { key: "athlete", path: "/athlete", name: "IRON ATHLETE", status: "available", descriptionKey: "athleteDetail", image: "/ecosystem/athlete.webp", targets: [] },
   { key: "coach", path: "/coach", name: "COACH CENTER", status: "partial", descriptionKey: "coachDetail", image: "/ecosystem/coach.webp", targets: ["coach-profile", "training-builder", "exercise-library", "iron-ai-tools"] },
   { key: "room", path: "/room", name: "IRON ROOM", status: "partial", descriptionKey: "roomDetail", image: "/ecosystem/room.webp", targets: ["rooms-title"] },
@@ -129,7 +130,9 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
     el("div", { ref: rootRef },
       mod === "zero"
         ? el(ZeroEquipment, { react, t, locale, api, accountId: account?.id ?? null, roundIcon })
-        : el("div", { className: "module-dashboard", "data-module": mod }, children),
+        : mod === "ai"
+          ? el(IronAiPanel, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "iron-ai-tools") })
+          : el("div", { className: "module-dashboard", "data-module": mod }, children),
     ),
   );
 }
@@ -163,7 +166,7 @@ export function PlatformCards({ react, t, role, navigate, icons }: PlatformCards
       el("article", { id: "ai", className: "eco-immersive ai-banner" },
         el("img", { src: base + "ai.webp", alt: "", loading: "lazy" }),
         el("div", { className: "immersive-content" },
-          state("development"),
+          state("fullModule"),
           emblem(icons.ai),
           el("h3", null, "IRON AI"),
           el("p", null, t("aiCoach")),
