@@ -1126,7 +1126,7 @@ async function modelResult(input, { localKey, gateway, cloud, locale }) {
 __name(modelResult, "modelResult");
 
 // ../../iron-force/server/iron-ai.ts (IRON AI 1.0.0: sport engine + safety engine + Workers AI chat)
-var aiChatModels = ["@cf/qwen/qwen3.8-27b", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
+var aiChatModels = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/qwen/qwen3.8-27b"];
 var aiGoals = ["strength", "endurance", "fitness", "fatloss", "return", "mobility", "conditioning"];
 var aiLevels = ["beginner", "intermediate", "advanced"];
 var aiInventories = ["none", "bottles", "bench", "wall"];
@@ -1222,6 +1222,12 @@ function aiSafetyReply(kind, locale) {
   };
   return local(replies[kind], locale);
 }
+function aiHasPain(lower) {
+  const cleaned = lower.replace(/збільш\w*/g, " ").replace(/більше/g, " ").replace(/больше/g, " ");
+  if (/(injury|injured|hurt|acute pain|sharp pain|疼痛|受伤|膝盖痛|脚踝)/.test(cleaned)) return true;
+  const words = cleaned.split(/[^a-zа-яіїєґ0-9]+/).filter(Boolean);
+  return words.some((word) => word === "біль" || word.startsWith("бол") || word.startsWith("травм"));
+}
 function aiSanitizeOutput(value) {
   if (typeof value !== "string") return null;
   const clean = value.replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim().slice(0, 2400);
@@ -1233,8 +1239,22 @@ function aiSanitizeOutput(value) {
 function aiRulesReply(intent, data, locale) {
   const t = (arr) => local(arr, locale);
   if (intent === "today") {
-    const names = (data.today?.items ?? []).map((item) => local(aiExerciseById.get(item.exercise)?.name ?? [item.exercise], locale) + " " + item.sets + "×" + item.reps + (item.unit === "seconds" ? t(["с", "s", "с", "秒"]) : ""));
-    return t([`Сьогоднішнє тренування (${data.today?.minutes ?? 30} хв): ${names.join(", ")}. Почніть із розминки, між підходами тримайте вказаний відпочинок і завершіть розтягуванням. Якщо відчуєте гострий біль — зупиніться.`, `Today's workout (${data.today?.minutes ?? 30} min): ${names.join(", ")}. Warm up first, take the listed rest between sets, and finish with stretching. If you feel sharp pain, stop.`, `Тренировка на сегодня (${data.today?.minutes ?? 30} мин): ${names.join(", ")}. Начните с разминки, соблюдайте указанный отдых между подходами и завершите растяжкой. При острой боли остановитесь.`, `今日訓練（${data.today?.minutes ?? 30} 分鐘）：${names.join(", ")}。先熱身、依標示休息，最後伸展。若感到劇烈疼痛，請停止。`]);
+    const labels = {
+      uk: { head: "Сьогоднішнє тренування", warm: "Розминка", main: "Основна частина", cool: "Завершальна частина", rest: "відпочинок", min: "хв", sec: "с", reps: "повт.", stop: "Якщо відчуєте гострий біль — зупиніться." },
+      en: { head: "Today's workout", warm: "Warm-up", main: "Main part", cool: "Cool-down", rest: "rest", min: "min", sec: "s", reps: "reps", stop: "If you feel sharp pain, stop." },
+      ru: { head: "Тренировка на сегодня", warm: "Разминка", main: "Основная часть", cool: "Завершающая часть", rest: "отдых", min: "мин", sec: "с", reps: "повт.", stop: "При острой боли остановитесь." },
+      "zh-Hant": { head: "今日訓練", warm: "熱身", main: "主要部分", cool: "收尾", rest: "休息", min: "分鐘", sec: "秒", reps: "次", stop: "若感到劇烈疼痛，請停止。" }
+    }[locale] ?? { head: "Сьогоднішнє тренування", warm: "Розминка", main: "Основна частина", cool: "Завершальна частина", rest: "відпочинок", min: "хв", sec: "с", reps: "повт.", stop: "Якщо відчуєте гострий біль — зупиніться." };
+    const nameOf = (id) => local(aiExerciseById.get(id)?.name ?? [id], locale);
+    const lines = [`${labels.head} (~${data.today?.minutes ?? 30} ${labels.min}):`];
+    if (data.today?.warmup?.length) lines.push(`${labels.warm}: ${data.today.warmup.map(nameOf).join(", ")}`);
+    lines.push(labels.main + ":");
+    (data.today?.items ?? []).forEach((item, index) => {
+      lines.push(`${index + 1}. ${nameOf(item.exercise)} — ${item.sets}×${item.reps} ${item.unit === "seconds" ? labels.sec : labels.reps}, ${labels.rest} ${item.rest} ${labels.sec}`);
+    });
+    if (data.today?.cooldown?.length) lines.push(`${labels.cool}: ${data.today.cooldown.map(nameOf).join(", ")}`);
+    lines.push(labels.stop);
+    return lines.join("\n");
   }
   if (intent === "progress") {
     return t([`Ваша динаміка: за 7 днів ${data.progress.sessions7} тренувань, за 30 днів — ${data.progress.sessions30}, усього хвилин за 30 днів: ${data.progress.minutes30}. ${data.progress.recentSessions >= data.settings.daysPerWeek ? "Регулярність тижня виконана." : "Цього тижня ще є місце для наступного заняття за планом."} Навантаження збільшуйте поступово, лише коли попередні тренування даються впевнено.`, `Your trend: ${data.progress.sessions7} sessions in 7 days, ${data.progress.sessions30} in 30 days, ${data.progress.minutes30} minutes in 30 days. ${data.progress.recentSessions >= data.settings.daysPerWeek ? "This week’s regularity target is met." : "There is still room for the next planned session this week."} Increase load gradually, only when previous sessions feel confident.`, `Ваша динамика: за 7 дней ${data.progress.sessions7} тренировок, за 30 дней — ${data.progress.sessions30}, всего минут за 30 дней: ${data.progress.minutes30}. ${data.progress.recentSessions >= data.settings.daysPerWeek ? "Регулярность недели выполнена." : "На этой неделе ещё есть место для следующего занятия по плану."} Увеличивайте нагрузку постепенно, когда предыдущие тренировки даются уверенно.`, `您的進展：7 天內 ${data.progress.sessions7} 次訓練，30 天內 ${data.progress.sessions30} 次，共 ${data.progress.minutes30} 分鐘。${data.progress.recentSessions >= data.settings.daysPerWeek ? "本週的規律目標已達成。" : "本週仍可依計畫再安排一次訓練。"} 當先前訓練能穩定完成時，再逐步增加負荷。`]);
@@ -1266,14 +1286,14 @@ function aiRulesReply(intent, data, locale) {
 }
 function aiIntent(message) {
   const value = message.toLowerCase();
-  if (/(тренування на сьогодні|тренировк.*сегодня|workout today|今日.*訓練|今天.*训练)/.test(value)) return "today";
+  if (/(тренування на сьогодні|тренування сьогодні|тренировк.*сегодня|workout for today|workout today|today's workout|(今日|今天).*?(訓練|训练))/.test(value)) return "today";
   if (/(прогрес|прогресс|аналіз|анализ|progress|analyze|進展|分析)/.test(value)) return "progress";
   if (/(важко|втом|устал|тяжело|tired|recovery|восстанов|віднов|恢復|累)/.test(value)) return "recovery";
   if (/(без обладнання|без инвентаря|no equipment|without equipment|沒有器材|免器材|没有器械)/.test(value)) return "equipment";
   if (/(збільш|увелич|increase|增加負荷|加量)/.test(value)) return "increase";
   return "general";
 }
-async function ironAi({ db, account, path, method, read, cloudAI, cloudAIDailyLimit }) {
+async function ironAi({ db, account, path, method, read, cloudAI, cloudAIDailyLimit, aiModels }) {
   if (!path.startsWith("/api/v1/ai/")) return;
   if (!account) return fail("unauthorized", 401);
   const user = account.id;
@@ -1281,11 +1301,12 @@ async function ironAi({ db, account, path, method, read, cloudAI, cloudAIDailyLi
   const globalLimit = /^(?:[1-9]|[1-9][0-9]|100)$/.test(cloudAIDailyLimit ?? "") ? Number(cloudAIDailyLimit) : 100;
   const userLimit = 30;
   const utcReset = (Math.floor(Date.now() / 864e5) + 1) * 864e5;
+  const chatModels = typeof aiModels === "string" && aiModels.split(",").map((item) => item.trim()).filter(Boolean).length ? aiModels.split(",").map((item) => item.trim()).filter(Boolean) : aiChatModels;
   async function aiStatus() {
-    if (!cloudAI) return { available: false, provider: "workers-ai", model: aiChatModels[0], dailyLimitUser: userLimit, usedTodayUser: 0, note: "no_binding" };
+    if (!cloudAI) return { available: false, provider: "workers-ai", model: chatModels[0], dailyLimitUser: userLimit, usedTodayUser: 0, note: "no_binding" };
     const [usedUser, usedGlobal] = await Promise.all([aiUsed(db, "ai:user:" + user), aiUsed(db, "ai:global")]);
     const available = usedUser < userLimit && usedGlobal < globalLimit;
-    return { available, provider: "workers-ai", model: aiChatModels[0], dailyLimitUser: userLimit, usedTodayUser: usedUser, dailyLimitGlobal: globalLimit, usedTodayGlobal: usedGlobal, note: available ? "ok" : usedUser >= userLimit ? "user_limit" : "global_limit" };
+    return { available, provider: "workers-ai", model: chatModels[0], dailyLimitUser: userLimit, usedTodayUser: usedUser, dailyLimitGlobal: globalLimit, usedTodayGlobal: usedGlobal, note: available ? "ok" : usedUser >= userLimit ? "user_limit" : "global_limit" };
   }
   async function activeAssignment() {
     return db.prepare(`SELECT a.id,a.title,a.items FROM plan_assignments a JOIN rooms r ON r.id=a.room_id AND r.owner_id=a.coach_id JOIN room_members m ON m.room_id=a.room_id AND m.user_id=a.athlete_id WHERE a.athlete_id=? ORDER BY a.created_at DESC,a.id LIMIT 1`).bind(user).first();
@@ -1452,10 +1473,9 @@ async function ironAi({ db, account, path, method, read, cloudAI, cloudAIDailyLi
     ]);
     return json({ ok: true });
   }
-  if (path === "/api/v1/ai/chat" && method === "POST") {
-    const input = await read();
+async function aiPrepareChat(input) {
     const message = text(input.message).slice(0, 2000);
-    if (!message) return fail("invalid", 400);
+    if (!message) return null;
     const locale = locales.includes(input.locale) ? input.locale : "uk";
     const current = await settings();
     const progress = await progressData();
@@ -1464,53 +1484,181 @@ async function ironAi({ db, account, path, method, read, cloudAI, cloudAIDailyLi
     const today = await todaySession(current);
     const data = { mode: assignment ? "coach" : "autonomous", settings: current.view, progress, recovery, today };
     const lower = message.toLowerCase();
-    let reply = null, engine = "rules", safety = null;
+    let reply = null, safety = null;
+    const intent = aiIntent(message);
     if (aiCrisisWords.some((word) => lower.includes(word))) { reply = aiSafetyReply("crisis", locale); safety = "crisis"; }
-    else if (aiPainWords.some((word) => lower.includes(word))) { reply = aiSafetyReply("pain", locale); safety = "pain"; }
+    else if (aiHasPain(lower)) { reply = aiSafetyReply("pain", locale); safety = "pain"; }
     else if (aiExtremeWords.some((word) => lower.includes(word))) { reply = aiSafetyReply("extreme", locale); safety = "extreme"; }
     else if (assignment && /(зміни|измени|change|改|перепиш|перепиши|нова програма тренера|coach program)/i.test(message) && /(програму|program|тренера|coach|教練|计划|計畫)/i.test(message)) { reply = aiRulesReply("coachprogram", data, locale); safety = "coach_program_protected"; }
+    else if (intent !== "general") { reply = aiRulesReply(intent, data, locale); }
+    return { message, locale, current, progress, recovery, assignment, today, data, intent, reply, safety };
+  }
+  function aiWorkoutPayload(prep) {
+    if (!prep.today || prep.today.source === "coach" || !Array.isArray(prep.today.items) || !prep.today.items.length) return null;
+    return { warmup: prep.today.warmup ?? [], items: prep.today.items, cooldown: prep.today.cooldown ?? [], minutes: prep.today.minutes ?? null };
+  }
+  function aiModelMessages(prep) {
+    const nameOf = (id) => local(aiExerciseById.get(id)?.name ?? [id], prep.locale);
+    const contextSummary = {
+      mode: prep.data.mode, goal: prep.current.view.goal, level: prep.current.view.level, inventory: prep.current.view.inventory,
+      limitations: prep.current.view.limitations || undefined,
+      sessions7: prep.progress.sessions7, sessions30: prep.progress.sessions30, minutes30: prep.progress.minutes30, streak: prep.progress.streak,
+      recovery: prep.recovery.recommendation,
+      coachProgram: prep.assignment ? { title: prep.assignment.title, plannedItems: JSON.parse(prep.assignment.items).length } : undefined,
+      todayWorkout: prep.today.source !== "coach" ? {
+        warmup: (prep.today.warmup ?? []).map(nameOf),
+        items: (prep.today.items ?? []).map((item) => ({ name: nameOf(item.exercise), sets: item.sets, reps: item.reps, unit: item.unit, rest: item.rest })),
+        cooldown: (prep.today.cooldown ?? []).map(nameOf)
+      } : undefined
+    };
+    return [
+      { role: "system", content: "You are IRON AI, a personal sports coach in the IRON FORCE app. Reply in " + languages[prep.locale] + ". Use only context facts; never invent data. Not a doctor: no diagnoses, no training through acute pain, no extreme diets or risky load jumps. If mode is coach, never propose changing the coach program; only analyze completion. For workouts use a numbered list with the exact exercise names from todayWorkout, sets x reps and rest per exercise. Keep simple answers under 120 words and end with one concrete next step." },
+      { role: "user", content: "Athlete context (JSON): " + JSON.stringify(contextSummary) + "\nAthlete message: " + prep.message }
+    ];
+  }
+  async function aiPersistChat(prep, reply, input) {
     let chatId = typeof input.chatId === "string" && /^[a-f0-9-]{36}$/.test(input.chatId) ? input.chatId : null;
-    if (!cloudAI || reply) { reply ??= aiRulesReply(aiIntent(message), data, locale); }
-    else {
-      const permitted = await aiReserve(db, "ai:user:" + user, userLimit, utcReset) && await aiReserve(db, "ai:global", globalLimit, utcReset);
-      if (permitted) {
-        const contextSummary = {
-          mode: data.mode, goal: current.view.goal, level: current.view.level, inventory: current.view.inventory,
-          limitations: current.view.limitations || undefined,
-          sessions7: progress.sessions7, sessions30: progress.sessions30, minutes30: progress.minutes30, streak: progress.streak,
-          recovery: recovery.recommendation,
-          coachProgram: assignment ? { title: assignment.title, plannedItems: JSON.parse(assignment.items).length } : undefined,
-          todayWorkout: today.source !== "coach" ? (today.items ?? []).map((item) => item.exercise + " " + item.sets + "x" + item.reps) : undefined
-        };
-        const messages = [
-          { role: "system", content: "You are IRON AI, a personal sports coach inside the IRON FORCE app. " + "Answer in " + languages[locale] + ". Use only the facts in the provided context; never invent personal data. " + "You are not a doctor: never diagnose, never advise training through acute pain, never recommend extreme diets or rapid risky load increases. " + "If a coach program is active (mode coach), never propose changing it; only analyze completion and suggest reporting to the coach. " + "Keep the answer practical, concise (under 180 words), sports-focused, and end with one concrete next step or question." },
-          { role: "user", content: "Athlete context (JSON): " + JSON.stringify(contextSummary) + "\nAthlete message: " + message }
-        ];
-        for (const model of aiChatModels) {
-          try {
-            const result = await cloudAI.run(model, { messages, max_tokens: 650, temperature: 0.4 });
-            const candidate = aiSanitizeOutput(result?.response ?? result?.choices?.[0]?.message?.content);
-            if (candidate) { reply = candidate; engine = "model"; break; }
-          } catch { /* try next provider model, then deterministic rules */ }
-        }
-      }
-      reply ??= aiRulesReply(aiIntent(message), data, locale);
-    }
     if (!chatId) {
       const existing = await db.prepare("SELECT id FROM ai_chats WHERE user_id=? ORDER BY updated_at DESC LIMIT 1").bind(user).first();
       chatId = existing?.id ?? crypto.randomUUID();
-      if (!existing) await db.prepare("INSERT INTO ai_chats VALUES (?,?,?,?,?)").bind(chatId, user, message.slice(0, 60), Date.now(), Date.now()).run();
+      if (!existing) await db.prepare("INSERT INTO ai_chats VALUES (?,?,?,?,?)").bind(chatId, user, prep.message.slice(0, 60), Date.now(), Date.now()).run();
     } else {
       const owned = await db.prepare("SELECT id FROM ai_chats WHERE id=? AND user_id=?").bind(chatId, user).first();
-      if (!owned) return fail("missing", 404);
+      if (!owned) return null;
     }
     const now = Date.now();
     await db.batch([
-      db.prepare("INSERT INTO ai_messages VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), chatId, user, "user", message, now),
+      db.prepare("INSERT INTO ai_messages VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), chatId, user, "user", prep.message, now),
       db.prepare("INSERT INTO ai_messages VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(), chatId, user, "assistant", reply.slice(0, 4000), now + 1),
       db.prepare("UPDATE ai_chats SET updated_at=? WHERE id=? AND user_id=?").bind(now + 1, chatId, user)
     ]);
-    return json({ reply, engine, mode: data.mode, chatId, ...(safety ? { safety } : {}) });
+    return chatId;
+  }
+  if (path === "/api/v1/ai/chat" && method === "POST") {
+    const input = await read();
+    const prep = await aiPrepareChat(input);
+    if (!prep) return fail("invalid", 400);
+    let { reply, safety } = prep;
+    let engine = "rules";
+    if (!reply && cloudAI) {
+      const permitted = await aiReserve(db, "ai:user:" + user, userLimit, utcReset) && await aiReserve(db, "ai:global", globalLimit, utcReset);
+      if (permitted) {
+        const messages = aiModelMessages(prep);
+        for (const model of chatModels) {
+          try {
+            const result = await cloudAI.run(model, { messages, max_tokens: 500, temperature: 0.35 });
+            const candidate = aiSanitizeOutput(result?.response ?? result?.choices?.[0]?.message?.content);
+            if (candidate && candidate.length >= 20) { reply = candidate; engine = "model"; break; }
+          } catch { /* try next provider model, then deterministic rules */ }
+        }
+      }
+    }
+    reply ??= aiRulesReply(prep.intent, prep.data, prep.locale);
+    const chatId = await aiPersistChat(prep, reply, input);
+    if (!chatId) return fail("missing", 404);
+    const workout = prep.intent === "today" && !safety ? aiWorkoutPayload(prep) : null;
+    return json({ reply, engine, mode: prep.data.mode, chatId, ...(workout ? { workout } : {}), ...(safety ? { safety } : {}) });
+  }
+  if (path === "/api/v1/ai/chat/stream" && method === "POST") {
+    const input = await read();
+    const prep = await aiPrepareChat(input);
+    if (!prep) return fail("invalid", 400);
+    if (typeof input.chatId === "string" && /^[a-f0-9-]{36}$/.test(input.chatId)) {
+      const owned = await db.prepare("SELECT id FROM ai_chats WHERE id=? AND user_id=?").bind(input.chatId, user).first();
+      if (!owned) return fail("missing", 404);
+    }
+    let aborted = false;
+    let activeReader = null;
+    const encoder = new TextEncoder();
+    const { readable, writable } = new TransformStream({
+      cancel: async () => { aborted = true; try { await activeReader?.cancel(); } catch { /* already closed */ } }
+    });
+    const writer = writable.getWriter();
+    const emit = async (event) => {
+      if (aborted) return;
+      try { await writer.write(encoder.encode("data: " + JSON.stringify(event) + "\n\n")); } catch { aborted = true; }
+    };
+    (async () => {
+      try {
+        let reply = prep.reply;
+        let engine = "rules";
+        if (!reply && cloudAI) {
+          const permitted = await aiReserve(db, "ai:user:" + user, userLimit, utcReset) && await aiReserve(db, "ai:global", globalLimit, utcReset);
+          if (permitted) {
+            const messages = aiModelMessages(prep);
+            for (const model of chatModels) {
+              if (aborted || reply) break;
+              try {
+                const result = await cloudAI.run(model, { messages, max_tokens: 500, temperature: 0.35, stream: true });
+                const resultStream = typeof result?.getReader === "function" ? result : result?.body;
+                if (resultStream && typeof resultStream.getReader === "function") {
+                  activeReader = resultStream.getReader();
+                  const decoder = new TextDecoder();
+                  let buffer = "", streamed = "";
+                  for (;;) {
+                    const { done, value } = await activeReader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split("\n");
+                    buffer = lines.pop() ?? "";
+                    for (const line of lines) {
+                      const trimmed = line.trim();
+                      if (!trimmed.startsWith("data:")) continue;
+                      const payloadText = trimmed.slice(5).trim();
+                      if (!payloadText || payloadText === "[DONE]") continue;
+                      try {
+                        const parsed = JSON.parse(payloadText);
+                        const piece = parsed?.response ?? parsed?.choices?.[0]?.delta?.content ?? "";
+                        if (typeof piece !== "string" || !piece) continue;
+                        if (streamed && piece.startsWith(streamed)) {
+                          const suffix = piece.slice(streamed.length);
+                          streamed = piece;
+                          if (suffix) await emit({ type: "delta", text: suffix });
+                        } else {
+                          streamed += piece;
+                          await emit({ type: "delta", text: piece });
+                        }
+                      } catch { /* ignore partial SSE frames */ }
+                    }
+                    if (aborted) break;
+                  }
+                  activeReader = null;
+                  const candidate = aiSanitizeOutput(streamed);
+                  if (candidate && candidate.length >= 20) {
+                    reply = candidate;
+                    engine = "model";
+                    if (candidate !== streamed) await emit({ type: "replace", text: candidate });
+                  } else if (streamed) {
+                    await emit({ type: "replace", text: "" });
+                  }
+                } else {
+                  const candidate = aiSanitizeOutput(result?.response ?? result?.choices?.[0]?.message?.content);
+                  if (candidate && candidate.length >= 20) {
+                    reply = candidate;
+                    engine = "model";
+                    await emit({ type: "delta", text: candidate });
+                  }
+                }
+              } catch { /* try next provider model, then deterministic rules */ }
+            }
+          }
+        }
+        if (!reply) {
+          reply = aiRulesReply(prep.intent, prep.data, prep.locale);
+          engine = "rules";
+          await emit({ type: "replace", text: reply });
+        }
+        let chatId = null;
+        if (!aborted) chatId = await aiPersistChat(prep, reply, input);
+        const workout = prep.intent === "today" && !prep.safety ? aiWorkoutPayload(prep) : null;
+        await emit({ type: "done", reply, engine, mode: prep.data.mode, chatId, ...(workout ? { workout } : {}), ...(prep.safety ? { safety: prep.safety } : {}) });
+      } catch {
+        try { await emit({ type: "replace", text: aiRulesReply(prep?.intent ?? "general", prep?.data ?? {}, prep?.locale ?? "uk") }); } catch { /* stream closed */ }
+      } finally {
+        try { await writer.close(); } catch { /* already closed */ }
+      }
+    })();
+    return new Response(readable, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" } });
   }
   return fail("missing", 404);
 }
@@ -1666,7 +1814,7 @@ async function training({ db, account, path, method, read, localModelKey, modelG
           // The following provider remains available on transport or JSON failure.
         }
       }
-      const utcReset = (Math.floor(Date.now() / 864e5) + 1) * 864e5;
+  const utcReset = (Math.floor(Date.now() / 864e5) + 1) * 864e5;
       if (cloud && await reserveProvider("model:cloud", dailyLimit, utcReset)) {
         const publicSelection = modelInput.mode === "coach" ? { mode: "coach", allowedFocus: modelInput.allowedFocus } :
           { mode: "independent", allowed: modelInput.allowed };
@@ -2178,7 +2326,7 @@ async function webLogin(db, account, authorizedHash, tokenHash, url, status) {
   return json2({ account: account }, status, { "Set-Cookie": sessionCookie(newToken, maxAge, url) });
 }
 var worker_default = {
-  async fetch(request, { ASSETS, DB, IRON_ADMIN_USER_ID, IRON_ADMIN_TOTP_SECRET, IRON_AI_LOCAL_KEY, IRON_MODEL, AI, IRON_AI_DAILY_LIMIT, IRON_REQUIRE_VERIFIED_EMAIL, IRON_MAIL_API_KEY, IRON_MAIL_FROM, IRON_PUBLIC_ORIGIN, IRON_MAIL, IRON_GOOGLE, GOOGLE_WEB_CLIENT_ID, IRON_GEMINI, IRON_AI_GEMINI_TRIAL, IRON_AI_GEMINI_DAILY_LIMIT, IRON_AGE_POLICY, IRON_TEEN_AGE_RULES, IRON_JUNIOR }, execution) {
+  async fetch(request, { ASSETS, DB, IRON_ADMIN_USER_ID, IRON_ADMIN_TOTP_SECRET, IRON_AI_LOCAL_KEY, IRON_MODEL, AI, IRON_AI_DAILY_LIMIT, IRON_AI_MODELS, IRON_REQUIRE_VERIFIED_EMAIL, IRON_MAIL_API_KEY, IRON_MAIL_FROM, IRON_PUBLIC_ORIGIN, IRON_MAIL, IRON_GOOGLE, GOOGLE_WEB_CLIENT_ID, IRON_GEMINI, IRON_AI_GEMINI_TRIAL, IRON_AI_GEMINI_DAILY_LIMIT, IRON_AGE_POLICY, IRON_TEEN_AGE_RULES, IRON_JUNIOR }, execution) {
     try {
       const url = new URL(request.url);
       const path = url.pathname;
@@ -2400,7 +2548,7 @@ var worker_default = {
       if (path === "/api/v1/auth/devices" || path.startsWith("/api/v1/auth/devices/")) {
         return account ? await mobileDevices(DB, account, path, method) : fail2("unauthorized", 401);
       }
-      const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: AI, cloudAIDailyLimit: IRON_AI_DAILY_LIMIT, geminiTrial: !requireAge && IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT };
+      const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: AI, cloudAIDailyLimit: IRON_AI_DAILY_LIMIT, aiModels: IRON_AI_MODELS, geminiTrial: !requireAge && IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT };
       const juniorResponse = await juniorRoute(context, { enabled: juniorEnabled, required: requireAge });
       if (juniorResponse) return juniorResponse;
       const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await level(context) ?? await training(context) ?? await ironAi(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await community(context, url) ?? await admin(context);

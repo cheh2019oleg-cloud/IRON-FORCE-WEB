@@ -17,6 +17,13 @@
 .iron-ai-phase{display:grid;gap:.4rem}
 .iron-ai-session{display:grid;gap:.8rem;border:1px solid var(--border);border-radius:10px;padding:1rem;background:var(--panel)}
 .iron-ai-quick{justify-self:start}
+.iron-ai-quick-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.5rem}
+.iron-ai-quick-row .iron-ai-quick{justify-self:stretch;text-align:center}
+.iron-ai-thinking{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;color:var(--muted)}
+.iron-ai-dots{letter-spacing:.15em;animation:iron-ai-pulse 1.2s ease-in-out infinite}
+@keyframes iron-ai-pulse{0%,100%{opacity:.25}50%{opacity:1}}
+.iron-ai-start{justify-self:start;margin-top:.5rem}
+.iron-ai-cancel{flex:0 0 auto}
 .iron-ai-chat-tools,.iron-ai-composer,.iron-ai-inline-form{display:flex;flex-wrap:wrap;gap:.5rem;align-items:end}
 .iron-ai-composer input{flex:1 1 260px}
 .iron-ai-messages{display:grid;gap:.6rem;max-height:420px;overflow:auto}

@@ -95,6 +95,10 @@ const copy = {
     setupHint: ["Заповніть налаштування, щоб програми відповідали вашому інвентарю та графіку.", "Complete settings so programs match your equipment and schedule.", "Заполните настройки, чтобы программы соответствовали вашему инвентарю и графику.", "請完成設定，讓計畫符合您的器材與行程。"],
     errorGeneric: ["Щось пішло не так. Спробуйте ще раз.", "Something went wrong. Please try again.", "Что-то пошло не так. Попробуйте ещё раз.", "發生錯誤，請再試一次。"],
     level: ["Рівень підготовки", "Training level", "Уровень подготовки", "訓練程度"],
+    thinking: ["IRON AI формує відповідь…", "IRON AI is composing a reply…", "IRON AI формирует ответ…", "IRON AI 正在撰寫回覆…"],
+    cancel: ["Скасувати", "Cancel", "Отменить", "取消"],
+    cancelled: ["Запит скасовано.", "Request cancelled.", "Запрос отменён.", "請求已取消。"],
+    startWorkout: ["Почати тренування", "Start workout", "Начать тренировку", "開始訓練"],
     weeks: ["тижнів у програмі", "weeks in the program", "недель в программе", "計畫週數"],
 };
 function loc(values, locale) {
@@ -129,6 +133,7 @@ export function IronAiPanel({ react, locale, api, accountId, onLogin }) {
     const [notice, setNotice] = useState("");
     const [days, setDays] = useState("30");
     const [recoveryReply, setRecoveryReply] = useState(null);
+    const abortRef = react.useRef(null);
     async function loadOverview() {
         const data = await api("ai/overview", "GET");
         setOverview(data);
@@ -167,14 +172,87 @@ export function IronAiPanel({ react, locale, api, accountId, onLogin }) {
         const message = messageText.trim();
         if (!message || busy)
             return;
-        setMessages((prev) => [...prev, { role: "user", content: message }]);
+        setMessages((prev) => [...prev, { role: "user", content: message }, { role: "assistant", content: "", engine: "model" }]);
         setDraft("");
-        await run(async () => {
-            const data = await api("ai/chat", "POST", { message, locale, chatId: chatId ?? undefined });
-            setChatId(data.chatId);
-            setMessages((prev) => [...prev, { role: "assistant", content: data.reply, engine: data.engine }]);
+        setError("");
+        const controller = new AbortController();
+        abortRef.current = controller;
+        setBusy(true);
+        const patchAssistant = (patch) => {
+            setMessages((prev) => {
+                const next = [...prev];
+                const last = next[next.length - 1];
+                if (last?.role === "assistant")
+                    next[next.length - 1] = { ...last, ...patch(last) };
+                return next;
+            });
+        };
+        try {
+            const response = await fetch("/api/v1/ai/chat/stream", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "same-origin",
+                body: JSON.stringify({ message, locale, chatId: chatId ?? undefined }),
+                signal: controller.signal,
+            });
+            if (!response.ok || !response.body)
+                throw new Error("stream-unavailable");
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
+            for (;;) {
+                const { done, value } = await reader.read();
+                if (done)
+                    break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split("\n");
+                buffer = lines.pop() ?? "";
+                for (const line of lines) {
+                    const trimmed = line.trim();
+                    if (!trimmed.startsWith("data:"))
+                        continue;
+                    let event;
+                    try {
+                        event = JSON.parse(trimmed.slice(5));
+                    }
+                    catch {
+                        continue;
+                    }
+                    if (event.type === "delta")
+                        patchAssistant((current) => ({ content: current.content + event.text }));
+                    else if (event.type === "replace")
+                        patchAssistant(() => ({ content: event.text }));
+                    else if (event.type === "done") {
+                        patchAssistant(() => ({ content: event.reply ?? "", engine: event.engine, workout: event.workout ?? null }));
+                        if (event.chatId)
+                            setChatId(event.chatId);
+                    }
+                }
+            }
             await loadChats();
-        });
+        }
+        catch (error) {
+            if (error?.name === "AbortError") {
+                patchAssistant(() => ({ content: text("cancelled"), engine: "rules", workout: null }));
+            }
+            else {
+                try {
+                    const data = await api("ai/chat", "POST", { message, locale, chatId: chatId ?? undefined });
+                    patchAssistant(() => ({ content: data.reply, engine: data.engine, workout: data.workout ?? null }));
+                    if (data.chatId)
+                        setChatId(data.chatId);
+                    await loadChats();
+                }
+                catch {
+                    setError(text("errorGeneric"));
+                    patchAssistant(() => ({ content: "" }));
+                }
+            }
+        }
+        finally {
+            abortRef.current = null;
+            setBusy(false);
+        }
     }
     async function openChat(id) {
         setChatId(id);
@@ -228,17 +306,17 @@ export function IronAiPanel({ react, locale, api, accountId, onLogin }) {
     else if (tab === "trainer") {
         body = el("div", { className: "iron-ai-stack" }, el("div", { className: "iron-ai-grid" }, el("div", { className: "iron-ai-stat" }, el("span", null, text("goalLabel")), el("strong", null, goalText(settings.goal ?? "fitness", text))), el("div", { className: "iron-ai-stat" }, el("span", null, text("planStatus")), el("strong", null, overview?.program ? text("activeProgram") + ": " + overview.program.title : text("noProgram"))), el("div", { className: "iron-ai-stat" }, el("span", null, "IRON AI"), el("strong", null, overview?.status?.available ? text("aiAvailable") : text("aiUnavailable")))), !settings.configured ? el("p", { className: "iron-ai-hint" }, text("setupHint")) : null, el("h3", null, text("aiToday")), today.source === "coach"
             ? el("p", null, `${text("coachToday")} ${today.assignment?.doneSessions ?? 0} / ${today.assignment?.plannedItems ?? 0} · ${today.assignment?.title ?? ""}`)
-            : renderSession(today), ["quick1", "quick2", "quick3", "quick4", "quick5"].map((key) => el("button", {
+            : renderSession(today), el("div", { className: "iron-ai-quick-row" }, ...["quick1", "quick2", "quick3", "quick4", "quick5"].map((key) => el("button", {
             key, className: "button secondary iron-ai-quick", disabled: busy,
             onClick: () => { setTab("chat"); void sendChat(text(key)); },
-        }, text(key))), el("a", { className: "button primary iron-ai-quick", href: "/zero" }, text("openZero")));
+        }, text(key)))), el("a", { className: "button primary iron-ai-quick", href: "/zero" }, text("openZero")));
     }
     else if (tab === "chat") {
         body = el("div", { className: "iron-ai-stack" }, el("div", { className: "iron-ai-chat-tools" }, el("button", { className: "button secondary", onClick: () => { setChatId(null); setMessages([]); } }, text("newChat")), chats.length ? el("select", { "aria-label": text("pickChat"), value: chatId ?? "", onChange: (event) => { if (event.target.value)
-                void openChat(event.target.value); } }, el("option", { value: "" }, text("pickChat")), ...chats.map((chat) => el("option", { key: chat.id, value: chat.id }, chat.title || chat.id))) : null, chatId ? el("button", { className: "button secondary", onClick: () => run(async () => { await api("ai/chats/" + chatId, "DELETE"); setChatId(null); setMessages([]); await loadChats(); }) }, text("deleteChat")) : null), el("div", { className: "iron-ai-messages", "aria-live": "polite" }, ...messages.map((message, index) => el("div", { key: index, className: "iron-ai-message iron-ai-message-" + message.role }, el("p", null, message.content), message.role === "assistant" ? el("small", null, message.engine === "model" ? text("engineModel") : text("engineRules")) : null))), el("form", {
+                void openChat(event.target.value); } }, el("option", { value: "" }, text("pickChat")), ...chats.map((chat) => el("option", { key: chat.id, value: chat.id }, chat.title || chat.id))) : null, chatId ? el("button", { className: "button secondary", onClick: () => run(async () => { await api("ai/chats/" + chatId, "DELETE"); setChatId(null); setMessages([]); await loadChats(); }) }, text("deleteChat")) : null), el("div", { className: "iron-ai-messages", "aria-live": "polite" }, ...messages.map((message, index) => el("div", { key: index, className: "iron-ai-message iron-ai-message-" + message.role }, el("p", null, message.content || (busy && message.role === "assistant" ? "…" : "")), message.workout?.items?.length ? el("a", { className: "button primary iron-ai-start", href: "/zero" }, text("startWorkout")) : null, message.role === "assistant" && message.content ? el("small", null, message.engine === "model" ? text("engineModel") : text("engineRules")) : null)), busy ? el("div", { className: "iron-ai-thinking", role: "status" }, el("span", { className: "iron-ai-dots" }, "•••"), el("span", null, text("thinking")), el("button", { className: "button secondary", type: "button", onClick: () => abortRef.current?.abort() }, text("cancel"))) : null), el("form", {
             className: "iron-ai-composer",
             onSubmit: (event) => { event.preventDefault(); void sendChat(draft); },
-        }, el("input", { value: draft, onChange: (event) => setDraft(event.target.value), placeholder: text("chatPlaceholder"), "aria-label": text("chatPlaceholder"), maxLength: 2000 }), el("button", { className: "button primary", type: "submit", disabled: busy || !draft.trim() }, text("send"))));
+        }, el("input", { value: draft, onChange: (event) => setDraft(event.target.value), placeholder: text("chatPlaceholder"), "aria-label": text("chatPlaceholder"), maxLength: 2000 }), el("button", { className: "button primary", type: "submit", disabled: busy || !draft.trim() }, text("send")), busy ? el("button", { className: "button secondary iron-ai-cancel", type: "button", onClick: () => abortRef.current?.abort() }, text("cancel")) : null));
     }
     else if (tab === "program") {
         const plan = overview?.program?.plan;
