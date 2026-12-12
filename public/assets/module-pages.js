@@ -26,6 +26,19 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
     const el = react.createElement;
     const meta = modules.find((item) => item.key === mod) ?? modules[0];
     const rootRef = react.useRef(null);
+    const [isAdmin, setIsAdmin] = react.useState(false);
+    react.useEffect(() => {
+        if (!account?.id) {
+            setIsAdmin(false);
+            return;
+        }
+        let alive = true;
+        void api("admin/cabinet/access").then((r) => { if (alive)
+            setIsAdmin(!!r?.role); }).catch(() => { if (alive)
+            setIsAdmin(false); });
+        return () => { alive = false; };
+        // eslint-disable-next-line
+    }, [account?.id]);
     react.useEffect(() => {
         if (!mod || mod === "zero")
             return;
@@ -67,7 +80,7 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
     const navLinks = [
         el("a", { key: "home", href: "/", onClick: (event) => go(event, "/") }, t("home")),
         ...(account ? [el("a", { key: "dashboard", href: "/dashboard", onClick: (event) => go(event, "/dashboard") }, t("account"))] : []),
-        ...modules.filter((item) => item.key !== "admin").map((item) => el("a", {
+        ...modules.filter((item) => item.key !== "admin" || isAdmin).map((item) => el("a", {
             key: item.key,
             href: item.path,
             "aria-current": item.key === mod ? "page" : undefined,
@@ -82,7 +95,7 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
         : account
             ? el("button", { key: "cta", className: "button primary", onClick: scrollToTarget }, t("account"))
             : el("button", { key: "cta", className: "button primary", onClick: () => openAuth(mod === "coach" ? "coach" : "athlete", meta.targets[0]) }, t("join"));
-    return el("article", { id: mod === "room" ? "community" : mod, className: "module-page", "data-module": mod }, el("div", { className: "module-hero" }, meta.image ? el("img", { className: "module-hero-img", src: meta.image, alt: "", loading: "lazy" }) : null, el("div", { className: "module-hero-copy" }, el("span", { className: "eco-state " + meta.status }, t(meta.status)), el("h1", null, meta.name), el("p", null, t(meta.descriptionKey)), mod === "zero" ? el("p", { className: "manifesto" }, t("zeroSlogan")) : null, mod === "social" ? el("p", { className: "manifesto" }, t("socialSlogan")) : null, mod === "arena" ? el("p", { className: "manifesto" }, t("arenaSlogan")) : null, mod === "eco" ? el("p", { className: "manifesto" }, t("ecoSlogan")) : null, mod === "coach" ? el("p", { className: "manifesto" }, t("coachSlogan")) : null, mod === "room" ? el("p", { className: "manifesto" }, t("roomSlogan")) : null, mod === "junior" ? el("p", { className: "manifesto" }, t("juniorSlogan")) : null, roleNote, cta)), el("nav", { className: "module-nav", "aria-label": t("platform") }, ...navLinks), el("div", { ref: rootRef }, mod === "zero"
+    return el("article", { id: mod === "room" ? "community" : mod, className: "module-page", "data-module": mod }, el("div", { className: "module-hero" }, meta.image ? el("img", { className: "module-hero-img", src: meta.image, alt: "", loading: "lazy" }) : null, el("div", { className: "module-hero-copy" }, el("span", { className: "eco-state " + meta.status }, t(meta.status)), el("h1", null, meta.name), el("p", null, t(meta.descriptionKey)), mod === "zero" ? el("p", { className: "manifesto" }, t("zeroSlogan")) : null, mod === "social" ? el("p", { className: "manifesto" }, t("socialSlogan")) : null, mod === "arena" ? el("p", { className: "manifesto" }, t("arenaSlogan")) : null, mod === "eco" ? el("p", { className: "manifesto" }, t("ecoSlogan")) : null, mod === "coach" ? el("p", { className: "manifesto" }, t("coachSlogan")) : null, mod === "room" ? el("p", { className: "manifesto" }, t("roomSlogan")) : null, mod === "junior" ? el("p", { className: "manifesto" }, t("juniorSlogan")) : null, roleNote, mod === "coach" && isAdmin ? el("a", { key: "switch-admin", className: "button secondary", href: "/admin", onClick: (event) => go(event, "/admin") }, "ADMIN CENTER") : null, mod === "admin" && account?.role === "coach" ? el("a", { key: "switch-coach", className: "button secondary", href: "/coach", onClick: (event) => go(event, "/coach") }, "COACH CENTER") : null, cta)), el("nav", { className: "module-nav", "aria-label": t("platform") }, ...navLinks), el("div", { ref: rootRef }, mod === "zero"
         ? el(ZeroEquipment, { react, t, locale, api, accountId: account?.id ?? null, roundIcon })
         : mod === "ai"
             ? el(IronAiPanel, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "iron-ai-tools") })

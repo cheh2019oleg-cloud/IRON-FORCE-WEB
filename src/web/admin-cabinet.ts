@@ -6,30 +6,40 @@ type Api = (path: string, method?: string, body?: object) => Promise<unknown>;
 interface AdminCabinetProps { react: ReactApi; t: (key: string) => string; locale: string; api: Api; accountId: string | null; onLogin: () => void }
 
 const L = (locale: string, values: Record<LocaleKey, string>) => values[(["uk", "en", "ru", "zh-Hant"].includes(locale) ? locale : "uk") as LocaleKey];
-const tabsDef: { id: string; name: Record<LocaleKey, string> }[] = [
-  { id: "dashboard", name: { uk: "Центр управління", en: "Control center", ru: "Центр управления", "zh-Hant": "管理中心" } },
-  { id: "users", name: { uk: "Користувачі", en: "Users", ru: "Пользователи", "zh-Hant": "使用者" } },
-  { id: "coaches", name: { uk: "Тренери", en: "Coaches", ru: "Тренеры", "zh-Hant": "教練" } },
-  { id: "rooms", name: { uk: "IRON ROOM", en: "IRON ROOM", ru: "IRON ROOM", "zh-Hant": "IRON ROOM" } },
-  { id: "junior", name: { uk: "IRON JUNIOR", en: "IRON JUNIOR", ru: "IRON JUNIOR", "zh-Hant": "IRON JUNIOR" } },
-  { id: "moderation", name: { uk: "Модерація", en: "Moderation", ru: "Модерация", "zh-Hant": "審核" } },
-  { id: "arena", name: { uk: "IRON ARENA", en: "IRON ARENA", ru: "IRON ARENA", "zh-Hant": "IRON ARENA" } },
-  { id: "eco", name: { uk: "IRON ECO", en: "IRON ECO", ru: "IRON ECO", "zh-Hant": "IRON ECO" } },
-  { id: "ai", name: { uk: "Управління IRON AI", en: "IRON AI control", ru: "Управление IRON AI", "zh-Hant": "IRON AI 管理" } },
-  { id: "modules", name: { uk: "Управління модулями", en: "Module management", ru: "Управление модулями", "zh-Hant": "模組管理" } },
-  { id: "catalogs", name: { uk: "Каталоги та контент", en: "Catalogs & content", ru: "Каталоги и контент", "zh-Hant": "目錄與內容" } },
-  { id: "analytics", name: { uk: "Аналітика платформи", en: "Platform analytics", ru: "Аналитика платформы", "zh-Hant": "平台分析" } },
-  { id: "infra", name: { uk: "Інфраструктура та ресурси", en: "Infrastructure & resources", ru: "Инфраструктура и ресурсы", "zh-Hant": "基礎設施與資源" } },
-  { id: "mail", name: { uk: "Електронна пошта", en: "Email", ru: "Электронная почта", "zh-Hant": "電子郵件" } },
-  { id: "security", name: { uk: "Безпека", en: "Security", ru: "Безопасность", "zh-Hant": "安全" } },
-  { id: "audit", name: { uk: "Журнал аудиту", en: "Audit log", ru: "Журнал аудита", "zh-Hant": "稽核日誌" } },
-  { id: "backups", name: { uk: "Резервні копії", en: "Backups", ru: "Резервные копии", "zh-Hant": "備份" } },
-  { id: "settings", name: { uk: "Системні налаштування", en: "System settings", ru: "Системные настройки", "zh-Hant": "系統設定" } },
+const tabsDef: { id: string; name: Record<LocaleKey, string>; perm?: string }[] = [
+  { id: "dashboard", perm: "dashboard.view", name: { uk: "Центр управління", en: "Control center", ru: "Центр управления", "zh-Hant": "管理中心" } },
+  { id: "users", perm: "users.view", name: { uk: "Користувачі", en: "Users", ru: "Пользователи", "zh-Hant": "使用者" } },
+  { id: "coaches", perm: "coaches.view", name: { uk: "Тренери", en: "Coaches", ru: "Тренеры", "zh-Hant": "教練" } },
+  { id: "rooms", perm: "rooms.view", name: { uk: "IRON ROOM", en: "IRON ROOM", ru: "IRON ROOM", "zh-Hant": "IRON ROOM" } },
+  { id: "junior", perm: "junior.view", name: { uk: "IRON JUNIOR", en: "IRON JUNIOR", ru: "IRON JUNIOR", "zh-Hant": "IRON JUNIOR" } },
+  { id: "moderation", perm: "moderation.view", name: { uk: "Модерація", en: "Moderation", ru: "Модерация", "zh-Hant": "審核" } },
+  { id: "arena", perm: "arena.view", name: { uk: "IRON ARENA", en: "IRON ARENA", ru: "IRON ARENA", "zh-Hant": "IRON ARENA" } },
+  { id: "eco", perm: "eco.view", name: { uk: "IRON ECO", en: "IRON ECO", ru: "IRON ECO", "zh-Hant": "IRON ECO" } },
+  { id: "ai", perm: "ai.view", name: { uk: "Управління IRON AI", en: "IRON AI control", ru: "Управление IRON AI", "zh-Hant": "IRON AI 管理" } },
+  { id: "modules", perm: "modules.view", name: { uk: "Управління модулями", en: "Module management", ru: "Управление модулями", "zh-Hant": "模組管理" } },
+  { id: "catalogs", perm: "catalogs.view", name: { uk: "Каталоги та контент", en: "Catalogs & content", ru: "Каталоги и контент", "zh-Hant": "目錄與內容" } },
+  { id: "analytics", perm: "analytics.view", name: { uk: "Аналітика платформи", en: "Platform analytics", ru: "Аналитика платформы", "zh-Hant": "平台分析" } },
+  { id: "infra", perm: "infra.view", name: { uk: "Інфраструктура та ресурси", en: "Infrastructure & resources", ru: "Инфраструктура и ресурсы", "zh-Hant": "基礎設施與資源" } },
+  { id: "mail", perm: "mail.view", name: { uk: "Електронна пошта", en: "Email", ru: "Электронная почта", "zh-Hant": "電子郵件" } },
+  { id: "security", perm: "security.view", name: { uk: "Безпека", en: "Security", ru: "Безопасность", "zh-Hant": "安全" } },
+  { id: "audit", perm: "audit.view", name: { uk: "Журнал аудиту", en: "Audit log", ru: "Журнал аудита", "zh-Hant": "稽核日誌" } },
+  { id: "backups", perm: "backups.view", name: { uk: "Резервні копії", en: "Backups", ru: "Резервные копии", "zh-Hant": "備份" } },
+  { id: "settings", perm: "settings.view", name: { uk: "Системні налаштування", en: "System settings", ru: "Системные настройки", "zh-Hant": "系統設定" } },
+  { id: "admins", name: { uk: "Адміністратори та права доступу", en: "Administrators & access rights", ru: "Администраторы и права доступа", "zh-Hant": "管理員與存取權限" } },
+  { id: "profile", name: { uk: "Мій профіль і безпека", en: "My profile & security", ru: "Мой профиль и безопасность", "zh-Hant": "我的個人資料與安全" } },
 ];
 
 export function AdminCabinet({ react, t, locale, api, accountId, onLogin }: AdminCabinetProps) {
   const { createElement: el, useEffect, useState } = react;
   const [role, setRole] = useState<string | null>(null);
+  const [permissions, setPermissions] = useState<string[]>([]);
+  const [mustChange, setMustChange] = useState(false);
+  const [totpRequired, setTotpRequired] = useState(false);
+  const [sportsRole, setSportsRole] = useState<string | null>(null);
+  const [totpEnroll, setTotpEnroll] = useState<any>(null);
+  const [candidates, setCandidates] = useState<any[]>([]);
+  const [candidateUserId, setCandidateUserId] = useState("");
+  const [myAudit, setMyAudit] = useState<any[] | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const [deniedAccess, setDeniedAccess] = useState(false);
   const [tab, setTab] = useState("dashboard");
@@ -39,11 +49,27 @@ export function AdminCabinet({ react, t, locale, api, accountId, onLogin }: Admi
   const [userQuery, setUserQuery] = useState("");
   const [range, setRange] = useState("month");
   const loc = (v: Record<LocaleKey, string>) => L(locale, v);
+  const isOwner = role === "owner";
+  const can = (perm: string) => isOwner || permissions.includes(perm);
+  const visibleTabs = tabsDef.filter((tb) => {
+    if (tb.id === "admins") return isOwner || permissions.includes("grants.view") || permissions.includes("grants.edit");
+    if (tb.id === "profile") return true;
+    return !tb.perm || can(tb.perm);
+  });
+  useEffect(() => {
+    if (role && !visibleTabs.some((tb) => tb.id === tab)) setTab(visibleTabs[0]?.id ?? "profile");
+    // eslint-disable-next-line
+  }, [role, permissions]);
   const run = (action: () => Promise<void>) => { if (busy) return; setFailed(false); setBusy(true); void action().catch(() => setFailed(true)).finally(() => setBusy(false)); };
 
   useEffect(() => {
     if (!accountId) return;
-    void api("admin/cabinet/access").then((r: any) => { setRole(r.role); setUnlocked(!!r.unlocked); }).catch(() => setDeniedAccess(true));
+    void api("admin/cabinet/access").then((r: any) => {
+      setRole(r.role); setUnlocked(!!r.unlocked);
+      setPermissions(Array.isArray(r.permissions) ? r.permissions : []);
+      setMustChange(!!r.mustChangePassword); setTotpRequired(!!r.totpRequired);
+      setSportsRole(r.sportsRole ?? null);
+    }).catch(() => setDeniedAccess(true));
   }, [accountId]);
 
   const load = (section: string) => run(async () => {
@@ -54,6 +80,7 @@ export function AdminCabinet({ react, t, locale, api, accountId, onLogin }: Admi
       ai: "admin/cabinet/ai", modules: "admin/cabinet/modules", catalogs: "admin/cabinet/catalogs",
       analytics: `admin/cabinet/analytics?range=${range}`, infra: "admin/cabinet/infra", mail: "admin/cabinet/mail",
       security: "admin/cabinet/security", audit: "admin/cabinet/audit?page=1", backups: "admin/cabinet/backups", settings: "admin/cabinet/settings",
+      admins: "admin/cabinet/admins", profile: "admin/cabinet/profile",
     };
     setData(await api(paths[section]));
   });
@@ -67,18 +94,35 @@ export function AdminCabinet({ react, t, locale, api, accountId, onLogin }: Admi
   if (deniedAccess) {
     return el("div", { className: "module-dashboard admin-cabinet" }, el("p", { role: "alert" }, loc({ uk: "Доступу до ADMIN CENTER немає. Зверніться до власника платформи.", en: "No access to ADMIN CENTER. Contact the platform owner.", ru: "Нет доступа к ADMIN CENTER. Обратитесь к владельцу платформы.", "zh-Hant": "無權存取 ADMIN CENTER，請聯絡平台擁有者。" })));
   }
+  if (mustChange) {
+    return el("div", { className: "module-dashboard admin-cabinet" },
+      el("p", { role: "alert" }, loc({ uk: "Необхідно змінити пароль перед відкриттям ADMIN CENTER.", en: "You must change your password before opening ADMIN CENTER.", ru: "Необходимо сменить пароль перед открытием ADMIN CENTER.", "zh-Hant": "開啟 ADMIN CENTER 前必須變更密碼。" })),
+      el("form", { className: "functional-fieldset", onSubmit: (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault(); const d = new FormData(event.currentTarget);
+        run(async () => {
+          await api("admin/cabinet/change-password", "POST", { currentPassword: String(d.get("currentPassword") ?? ""), newPassword: String(d.get("newPassword") ?? "") });
+          setMustChange(false); setUnlocked(false);
+        });
+      } },
+        el("label", null, loc({ uk: "Поточний пароль", en: "Current password", ru: "Текущий пароль", "zh-Hant": "目前密碼" }), el("input", { type: "password", name: "currentPassword", required: true, autoComplete: "current-password" })),
+        el("label", null, loc({ uk: "Новий пароль", en: "New password", ru: "Новый пароль", "zh-Hant": "新密碼" }), el("input", { type: "password", name: "newPassword", required: true, minLength: 8, autoComplete: "new-password" })),
+        el("button", { className: "button primary", disabled: busy }, loc({ uk: "Змінити пароль", en: "Change password", ru: "Сменить пароль", "zh-Hant": "變更密碼" }))),
+      failed && el("p", { role: "alert", className: "error" }, loc({ uk: "Не вдалося змінити пароль.", en: "Password change failed.", ru: "Не удалось сменить пароль.", "zh-Hant": "密碼變更失敗。" })));
+  }
   if (!unlocked) {
     return el("div", { className: "module-dashboard admin-cabinet" },
       el("p", null, loc({ uk: "Роль", en: "Role", ru: "Роль", "zh-Hant": "角色" }), ": ", role ?? "…"),
-      form2(el("input", { type: "password", name: "password", required: true, autoComplete: "current-password" }),
+      form2(el("input", { type: "password", name: "password", required: true, autoComplete: "current-password", placeholder: loc({ uk: "Пароль", en: "Password", ru: "Пароль", "zh-Hant": "密碼" }) }),
+        totpRequired && el("label", { key: "totp" }, loc({ uk: "Код автентифікатора (6 цифр)", en: "Authenticator code (6 digits)", ru: "Код аутентификатора (6 цифр)", "zh-Hant": "驗證器代碼（6 位數）" }),
+          el("input", { type: "text", name: "totpCode", required: true, inputMode: "numeric", autoComplete: "one-time-code", pattern: "[0-9]{6}", maxLength: 6 })),
         el("button", { className: "button primary", disabled: busy }, loc({ uk: "Підтвердити та відкрити центр", en: "Confirm and open center", ru: "Подтвердить и открыть центр", "zh-Hant": "確認並開啟中心" }))),
       failed && el("p", { role: "alert", className: "error" }, loc({ uk: "Не вдалося розблокувати.", en: "Unlock failed.", ru: "Не удалось разблокировать.", "zh-Hant": "解鎖失敗。" })));
   }
 
   function form2(...children: any[]) {
     return el("form", { className: "functional-fieldset", onSubmit: (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault(); const pw = String(new FormData(event.currentTarget).get("password") ?? "");
-      run(async () => { await api("admin/cabinet/unlock-password", "POST", { password: pw }); setUnlocked(true); });
+      event.preventDefault(); const fd = new FormData(event.currentTarget); const pw = String(fd.get("password") ?? ""); const code = String(fd.get("totpCode") ?? "");
+      run(async () => { await api("admin/cabinet/unlock-password", "POST", code ? { password: pw, code } : { password: pw }); setUnlocked(true); });
     } }, ...children);
   }
   const form = (handler: (data: FormData) => Promise<void>, key: string, ...children: any[]) =>
@@ -226,7 +270,7 @@ export function AdminCabinet({ react, t, locale, api, accountId, onLogin }: Admi
     body = el("div", null,
       el("p", { className: "help-text" }, data.restoreNote),
       ...data.backups.map((b: any) => el("p", { key: b.id }, b.label, " · ", new Date(b.createdAt).toISOString(), " · ", String(b.sizeBytes), " · ", b.status, " · ", b.sha256.slice(0, 16) + "…")),
-      role === "owner" && form(async (d) => {
+      can("backups.edit") && form(async (d) => {
         await api("admin/cabinet/backups", "POST", { label: d.get("label"), sizeBytes: Number(d.get("sizeBytes")), sha256: d.get("sha256"), status: d.get("status"), note: d.get("note") });
       }, "backup",
         field(loc({ uk: "Мітка", en: "Label", ru: "Метка", "zh-Hant": "標籤" }), "label"),
@@ -248,16 +292,84 @@ export function AdminCabinet({ react, t, locale, api, accountId, onLogin }: Admi
         el("label", null, el("input", { type: "checkbox", name: "maintenance_global", defaultChecked: s.maintenance_global === "1" }), loc({ uk: "глобальне обслуговування (API 503 для звичайних користувачів)", en: "global maintenance (API 503 for regular users)", ru: "глобальное обслуживание (API 503 для обычных пользователей)", "zh-Hant": "全域維護（一般使用者 API 503）" })),
         send(loc({ uk: "Зберегти налаштування", en: "Save settings", ru: "Сохранить настройки", "zh-Hant": "儲存設定" })),
         el("p", { className: "help-text" }, loc({ uk: "Вікову політику та Safety Engine через ці налаштування вимкнути не можна.", en: "Age policy and Safety Engine cannot be disabled through these settings.", ru: "Возрастную политику и Safety Engine через эти настройки отключить нельзя.", "zh-Hant": "無法透過這些設定停用年齡政策與 Safety Engine。" }))));
+  } else if (tab === "admins" && data?.admins) {
+    const permKeys: string[] = Array.isArray(data.permissionKeys) ? data.permissionKeys : [];
+    const permBoxes = (selected: string[]) => permKeys.map((p) => el("label", { key: p },
+      el("input", { type: "checkbox", name: "perm", value: p, defaultChecked: selected.includes(p) }), " ", p));
+    body = el("div", null,
+      el("p", { className: "help-text" }, loc({ uk: "OWNER має всі права неявно і захищений від блокування, відкликання та зміни прав іншими адміністраторами. Новий адміністратор за замовчуванням не має жодних прав — оберіть їх явно нижче.", en: "OWNER implicitly has all rights and is protected from blocking, revocation and rights changes by other administrators. A new administrator has no rights by default — select them explicitly below.", ru: "OWNER имеет все права неявно и защищён от блокировки, отзыва и изменения прав другими администраторами. Новый администратор по умолчанию не имеет прав — выберите их явно ниже.", "zh-Hant": "OWNER 預設擁有全部權限，且不受其他管理員封鎖、撤銷或變更權限。新管理員預設無任何權限——請在下方明確選擇。" })),
+      data.owner && el("article", { className: "functional-card", key: "owner" },
+        el("h3", null, data.owner.name, " · OWNER"),
+        el("p", null, data.owner.email, " · ", String(data.owner.sportsRole), " · ", loc({ uk: "захищений обліковий запис", en: "protected account", ru: "защищённая учётная запись", "zh-Hant": "受保護的帳戶" }))),
+      ...data.admins.map((a: any) => el("article", { className: "functional-card", key: a.userId },
+        el("h3", null, a.name, " · ", a.role), el("p", null, a.email, " · ", String(a.sportsRole), a.suspended ? " · suspended" : "", a.revoked ? " · revoked" : "", a.totpEnrolled ? " · TOTP" : ""),
+        el("p", { className: "help-text" }, (a.permissions as string[]).join(", ") || loc({ uk: "без прав доступу", en: "no access rights", ru: "без прав доступа", "zh-Hant": "無存取權限" })),
+        isOwner && !a.revoked && el("div", null,
+          form(async (d) => { await api(`admin/cabinet/admins/${a.userId}`, "PUT", { role: d.get("role"), permissions: d.getAll("perm").map(String), reason: String(d.get("reason") ?? "") }); }, `edit-${a.userId}`,
+            el("select", { name: "role" }, ...["admin", "moderator", "support", "junior_operator", "observer"].map((x) => el("option", { key: x, value: x, selected: x === a.role }, x))),
+            ...permBoxes(Array.isArray(a.permissions) ? a.permissions : []),
+            field(loc({ uk: "Причина", en: "Reason", ru: "Причина", "zh-Hant": "原因" }), "reason", "text", false),
+            send(loc({ uk: "Зберегти права", en: "Save rights", ru: "Сохранить права", "zh-Hant": "儲存權限" }))),
+          btn(a.suspended ? loc({ uk: "Відновити доступ адміністратора", en: "Unsuspend admin access", ru: "Восстановить доступ администратора", "zh-Hant": "恢復管理員存取" }) : loc({ uk: "Тимчасово призупинити доступ", en: "Suspend admin access", ru: "Временно приостановить доступ", "zh-Hant": "暫時停權管理員存取" }),
+            async () => { await api(`admin/cabinet/admins/${a.userId}`, "PUT", { suspended: !a.suspended, reason: "" }); load("admins"); }),
+          btn(loc({ uk: "Відкликати доступ адміністратора", en: "Revoke admin access", ru: "Отозвать доступ администратора", "zh-Hant": "撤銷管理員存取" }),
+            async () => { await api(`admin/cabinet/admins/${a.userId}`, "DELETE", { reason: "" }); load("admins"); })))),
+      isOwner && el("div", null,
+        el("h3", null, loc({ uk: "Додати адміністратора", en: "Add administrator", ru: "Добавить администратора", "zh-Hant": "新增管理員" })),
+        form(async (d) => { setCandidates(((await api(`admin/cabinet/admins/candidates?q=${encodeURIComponent(String(d.get("q") ?? ""))}`)) as any).candidates ?? []); }, "candidates",
+          field(loc({ uk: "Пошук за ім'ям або поштою", en: "Search by name or email", ru: "Поиск по имени или почте", "zh-Hant": "以姓名或郵件搜尋" }), "q"),
+          send(loc({ uk: "Шукати користувача", en: "Search users", ru: "Найти пользователей", "zh-Hant": "搜尋使用者" }))),
+        ...candidates.map((c: any) => el("p", { key: c.id },
+          el("button", { className: "button secondary", type: "button", onClick: () => setCandidateUserId(c.id) }, c.name, " · ", c.email, " · ", String(c.sportsRole), c.hasGrant ? " · grant" : ""))),
+        form(async (d) => {
+          await api("admin/cabinet/admins", "POST", { userId: candidateUserId || String(d.get("userId") ?? ""), role: d.get("role"), permissions: d.getAll("perm").map(String), reason: String(d.get("reason") ?? "") });
+          setCandidateUserId(""); setCandidates([]);
+        }, "create-admin",
+          field(loc({ uk: "ID користувача (або оберіть кандидата вище)", en: "User ID (or pick a candidate above)", ru: "ID пользователя (или выберите кандидата выше)", "zh-Hant": "使用者 ID（或選擇上方候選人）" }), "userId", "text", false),
+          candidateUserId && el("p", null, loc({ uk: "Обрано", en: "Selected", ru: "Выбран", "zh-Hant": "已選擇" }), ": ", candidateUserId),
+          el("select", { name: "role" }, ...["admin", "moderator", "support", "junior_operator", "observer"].map((x) => el("option", { key: x, value: x }, x))),
+          ...permBoxes([]),
+          field(loc({ uk: "Підстава призначення", en: "Appointment basis", ru: "Основание назначения", "zh-Hant": "任命依據" }), "reason", "text", false),
+          send(loc({ uk: "Призначити адміністратором", en: "Appoint administrator", ru: "Назначить администратором", "zh-Hant": "任命為管理員" })))));
+  } else if (tab === "profile" && data) {
+    const totp = data.totp ?? { enrolled: false, confirmed: false, pending: false, ownerManaged: false, available: false };
+    body = el("div", null,
+      card(loc({ uk: "Мій обліковий запис", en: "My account", ru: "Моя учётная запись", "zh-Hant": "我的帳戶" }),
+        el("h3", null, data.name), el("p", null, data.email, " · ", String(data.sportsRole), " · ", data.role, data.isOwner ? " · OWNER" : ""),
+        el("p", { className: "help-text" }, (data.permissions as string[])?.join(", ") || loc({ uk: "без додаткових прав (лише власний профіль)", en: "no extra rights (own profile only)", ru: "без дополнительных прав (только собственный профиль)", "zh-Hant": "無額外權限（僅個人資料）" }))),
+      card("TOTP",
+        num(loc({ uk: "стан", en: "status", ru: "состояние", "zh-Hant": "狀態" }), totp.ownerManaged ? (totp.enrolled ? "env authenticator" : "—") : totp.confirmed ? "confirmed" : totp.pending ? loc({ uk: "очікує підтвердження", en: "pending confirmation", ru: "ожидает подтверждения", "zh-Hant": "待確認" }) : loc({ uk: "не підключено", en: "not enrolled", ru: "не подключено", "zh-Hant": "未啟用" })),
+        totp.available === false && !totp.ownerManaged && el("p", { className: "help-text" }, loc({ uk: "Підключення TOTP недоступне: сервер не налаштовано.", en: "TOTP enrollment unavailable: server not configured.", ru: "Подключение TOTP недоступно: сервер не настроен.", "zh-Hant": "TOTP 註冊功能不可用：伺服器未設定。" })),
+        !totp.ownerManaged && !totp.confirmed && btn(loc({ uk: "Підключити автентифікатор", en: "Enroll authenticator", ru: "Подключить аутентификатор", "zh-Hant": "註冊驗證器" }),
+          async () => { const r: any = await api("admin/cabinet/totp/enroll/start", "POST", {}); setTotpEnroll(r); }),
+        totpEnroll && el("div", null,
+          el("p", { className: "help-text" }, loc({ uk: "Додайте секрет у застосунок автентифікатора або відкрийте посилання, потім введіть 6-значний код. Секрет показується лише один раз.", en: "Add the secret to your authenticator app or open the link, then enter the 6-digit code. The secret is shown only once.", ru: "Добавьте секрет в приложение аутентификатора или откройте ссылку, затем введите 6-значный код. Секрет показывается только один раз.", "zh-Hant": "將密鑰加入驗證器應用程式或開啟連結，然後輸入 6 位數代碼。密鑰僅顯示一次。" })),
+          el("p", null, totpEnroll.secret),
+          el("p", null, el("a", { href: totpEnroll.otpauthUrl }, totpEnroll.otpauthUrl)),
+          form(async (d) => { await api("admin/cabinet/totp/enroll/confirm", "POST", { code: String(d.get("code") ?? "") }); setTotpEnroll(null); }, "totp-confirm",
+            field(loc({ uk: "Код автентифікатора", en: "Authenticator code", ru: "Код аутентификатора", "zh-Hant": "驗證器代碼" }), "code"),
+            send(loc({ uk: "Підтвердити підключення", en: "Confirm enrollment", ru: "Подтвердить подключение", "zh-Hant": "確認註冊" })))),
+        !totp.ownerManaged && totp.confirmed && form(async (d) => { await api("admin/cabinet/totp/disable", "POST", { code: String(d.get("code") ?? "") }); }, "totp-disable",
+          field(loc({ uk: "Код автентифікатора для вимкнення", en: "Authenticator code to disable", ru: "Код аутентификатора для отключения", "zh-Hant": "停用用驗證器代碼" }), "code"),
+          send(loc({ uk: "Вимкнути TOTP", en: "Disable TOTP", ru: "Отключить TOTP", "zh-Hant": "停用 TOTP" })))),
+      form(async (d) => { await api("admin/cabinet/change-password", "POST", { currentPassword: String(d.get("currentPassword") ?? ""), newPassword: String(d.get("newPassword") ?? "") }); setUnlocked(false); }, "change-password",
+        el("h3", null, loc({ uk: "Змінити пароль", en: "Change password", ru: "Сменить пароль", "zh-Hant": "變更密碼" })),
+        field(loc({ uk: "Поточний пароль", en: "Current password", ru: "Текущий пароль", "zh-Hant": "目前密碼" }), "currentPassword", "password"),
+        field(loc({ uk: "Новий пароль", en: "New password", ru: "Новый пароль", "zh-Hant": "新密碼" }), "newPassword", "password"),
+        send(loc({ uk: "Змінити пароль і завершити адмін-сесію", en: "Change password and end admin session", ru: "Сменить пароль и завершить админ-сессию", "zh-Hant": "變更密碼並結束管理員工作階段" }))),
+      btn(loc({ uk: "Моя активність (аудит)", en: "My activity (audit)", ru: "Моя активность (аудит)", "zh-Hant": "我的活動（稽核）" }),
+        async () => { setMyAudit((((await api("admin/cabinet/audit?actor=me&page=1")) as any).audit) ?? []); }),
+      myAudit && el("div", null, ...myAudit.slice(0, 20).map((a: any, i: number) => el("p", { key: i }, new Date(a.createdAt).toISOString(), " · ", a.action, " · ", a.targetId))));
   }
 
   return el("div", { className: "module-dashboard admin-cabinet" },
     el("div", { className: "admin-layout" },
-      el("nav", { className: "admin-sidenav" }, ...tabsDef.map((tb) => el("button", {
+      el("nav", { className: "admin-sidenav" }, ...visibleTabs.map((tb) => el("button", {
         key: tb.id, type: "button", className: "button secondary admin-navbtn" + (tab === tb.id ? " junior-selected" : ""),
         onClick: () => setTab(tb.id),
       }, loc(tb.name)))),
       el("div", { className: "admin-main" },
-        el("p", { className: "help-text" }, loc({ uk: "Роль", en: "Role", ru: "Роль", "zh-Hant": "角色" }), ": ", role),
+        el("p", { className: "help-text" }, loc({ uk: "Роль", en: "Role", ru: "Роль", "zh-Hant": "角色" }), ": ", role, sportsRole === "coach" ? el("a", { href: "/coach" }, " · COACH CENTER") : null),
         failed && el("p", { role: "alert", className: "error" }, loc({ uk: "Дію не виконано.", en: "Action failed.", ru: "Действие не выполнено.", "zh-Hant": "操作未完成。" })),
         body ?? el("p", null, "…"))));
 }

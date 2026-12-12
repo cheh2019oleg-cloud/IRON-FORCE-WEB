@@ -66,6 +66,15 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
   const el = react.createElement;
   const meta = modules.find((item) => item.key === mod) ?? modules[0];
   const rootRef = react.useRef<HTMLDivElement>(null);
+  const [isAdmin, setIsAdmin] = react.useState(false);
+
+  react.useEffect(() => {
+    if (!account?.id) { setIsAdmin(false); return; }
+    let alive = true;
+    void api("admin/cabinet/access").then((r: any) => { if (alive) setIsAdmin(!!r?.role); }).catch(() => { if (alive) setIsAdmin(false); });
+    return () => { alive = false; };
+    // eslint-disable-next-line
+  }, [account?.id]);
 
   react.useEffect(() => {
     if (!mod || mod === "zero") return;
@@ -104,7 +113,7 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
   const navLinks = [
     el("a", { key: "home", href: "/", onClick: (event: { preventDefault: () => void }) => go(event, "/") }, t("home")),
     ...(account ? [el("a", { key: "dashboard", href: "/dashboard", onClick: (event: { preventDefault: () => void }) => go(event, "/dashboard") }, t("account"))] : []),
-    ...modules.filter((item) => item.key !== "admin").map((item) => el("a", {
+    ...modules.filter((item) => item.key !== "admin" || isAdmin).map((item) => el("a", {
       key: item.key,
       href: item.path,
       "aria-current": item.key === mod ? "page" : undefined,
@@ -137,6 +146,8 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
         mod === "room" ? el("p", { className: "manifesto" }, t("roomSlogan")) : null,
         mod === "junior" ? el("p", { className: "manifesto" }, t("juniorSlogan")) : null,
         roleNote,
+        mod === "coach" && isAdmin ? el("a", { key: "switch-admin", className: "button secondary", href: "/admin", onClick: (event: { preventDefault: () => void }) => go(event, "/admin") }, "ADMIN CENTER") : null,
+        mod === "admin" && account?.role === "coach" ? el("a", { key: "switch-coach", className: "button secondary", href: "/coach", onClick: (event: { preventDefault: () => void }) => go(event, "/coach") }, "COACH CENTER") : null,
         cta,
       ),
     ),

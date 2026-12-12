@@ -391,7 +391,8 @@ END;
 CREATE TABLE account_settings (
  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
  email_verified_at INTEGER,
- searchable INTEGER NOT NULL DEFAULT 0 CHECK(searchable IN (0,1))
+ searchable INTEGER NOT NULL DEFAULT 0 CHECK(searchable IN (0,1)),
+ must_change_password INTEGER NOT NULL DEFAULT 0 CHECK (must_change_password IN (0,1))
 );
 
 CREATE TABLE account_links (
@@ -418,9 +419,10 @@ END;
 
 CREATE TABLE workout_sets (
  id TEXT PRIMARY KEY, workout_id TEXT NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
- exercise_id TEXT NOT NULL, reps INTEGER NOT NULL CHECK(reps BETWEEN 1 AND 200),
+ exercise_id TEXT NOT NULL, reps INTEGER NOT NULL CHECK(reps BETWEEN 0 AND 200),
  weight_grams INTEGER NOT NULL CHECK(weight_grams BETWEEN 0 AND 1000000),
- created_at INTEGER NOT NULL
+ created_at INTEGER NOT NULL,
+ duration_sec INTEGER NOT NULL DEFAULT 0 CHECK(duration_sec BETWEEN 0 AND 3600)
 );
 
 CREATE INDEX workout_sets_workout ON workout_sets(workout_id,created_at,id);
@@ -451,14 +453,14 @@ CREATE UNIQUE INDEX workout_set_identity ON workout_sets(id,workout_id);
 CREATE TRIGGER sync_workout_sets_insert AFTER INSERT ON workout_sets BEGIN
  INSERT INTO sync_records(user_id,entity,record_id,data)
  SELECT w.user_id,'workoutSet',NEW.workout_id||':'||NEW.id,
- json_object('workoutId',NEW.workout_id,'exerciseId',NEW.exercise_id,'reps',NEW.reps,'weightGrams',NEW.weight_grams,'createdAt',NEW.created_at)
+ json_object('workoutId',NEW.workout_id,'exerciseId',NEW.exercise_id,'reps',NEW.reps,'weightGrams',NEW.weight_grams,'durationSec',NEW.duration_sec,'createdAt',NEW.created_at)
  FROM workouts w WHERE w.id=NEW.workout_id ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
 END;
 
 CREATE TRIGGER sync_workout_sets_update AFTER UPDATE ON workout_sets BEGIN
  INSERT INTO sync_records(user_id,entity,record_id,data)
  SELECT w.user_id,'workoutSet',NEW.workout_id||':'||NEW.id,
- json_object('workoutId',NEW.workout_id,'exerciseId',NEW.exercise_id,'reps',NEW.reps,'weightGrams',NEW.weight_grams,'createdAt',NEW.created_at)
+ json_object('workoutId',NEW.workout_id,'exerciseId',NEW.exercise_id,'reps',NEW.reps,'weightGrams',NEW.weight_grams,'durationSec',NEW.duration_sec,'createdAt',NEW.created_at)
  FROM workouts w WHERE w.id=NEW.workout_id ON CONFLICT(user_id,entity,record_id) DO UPDATE SET seq=excluded.seq,data=excluded.data;
 END;
 
@@ -1356,6 +1358,21 @@ CREATE TABLE room_materials (
 );
 CREATE INDEX room_materials_room ON room_materials(room_id, pinned DESC, created_at DESC);
 
+CREATE TABLE room_videos (
+ id TEXT PRIMARY KEY,
+ room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+ coach_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ youtube_id TEXT NOT NULL CHECK(length(youtube_id) = 11 AND youtube_id NOT GLOB '*[^A-Za-z0-9_-]*'),
+ title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 200),
+ description TEXT NOT NULL DEFAULT '' CHECK(length(description) <= 2000),
+ category TEXT NOT NULL DEFAULT '' CHECK(length(category) <= 60),
+ duration_sec INTEGER CHECK(duration_sec IS NULL OR (duration_sec >= 0 AND duration_sec <= 86400)),
+ pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0, 1)),
+ created_at INTEGER NOT NULL,
+ updated_at INTEGER NOT NULL
+);
+CREATE INDEX room_videos_room ON room_videos(room_id, pinned DESC, created_at DESC);
+
 CREATE TABLE room_audit_log (
  id TEXT PRIMARY KEY,
  room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
@@ -1501,12 +1518,25 @@ CREATE INDEX junior_observations_profile ON junior_observations(profile_id, crea
 -- реєстр резервних копій. Власник (IRON_ADMIN_USER_ID + TOTP) лишається коренем;
 -- делеговані ролі видає лише власник, самопідвищення заборонено сервером.
 
+CREATE TABLE admin_cabinet_sessions (
+ session_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL
+);
+
+CREATE INDEX admin_cabinet_sessions_expires ON admin_cabinet_sessions(expires_at);
+
 CREATE TABLE admin_grants (
  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
  role TEXT NOT NULL CHECK (role IN ('admin','moderator','support','junior_operator','observer')),
  granted_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  granted_at INTEGER NOT NULL,
- revoked_at INTEGER
+ revoked_at INTEGER,
+ permissions TEXT NOT NULL DEFAULT '[]',
+ suspended_at INTEGER
+);
+
+CREATE TABLE admin_totp_secrets (
+ user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ secret_enc TEXT NOT NULL, confirmed_at INTEGER, created_at INTEGER NOT NULL
 );
 
 CREATE INDEX admin_grants_role ON admin_grants(role, revoked_at);

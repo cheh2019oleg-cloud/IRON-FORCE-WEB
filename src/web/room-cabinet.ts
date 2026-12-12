@@ -160,6 +160,14 @@ const copy: Record<string, [string, string, string, string]> = {
   archiveMat: ["Архівувати", "Archive", "Архивировать", "封存"],
   restoreMat: ["Відновити", "Restore", "Восстановить", "還原"],
   showArchived: ["Показати архівні (менеджмент)", "Show archived (management)", "Показать архивные (управление)", "顯示封存項目（管理者）"],
+  tabVideos: ["Відеокімната", "Video room", "Видеокомната", "影片室"],
+  addVideo: ["Додати відео", "Add video", "Добавить видео", "新增影片"],
+  videoUrl: ["Посилання YouTube (youtube.com, youtu.be або Shorts)", "YouTube link (youtube.com, youtu.be or Shorts)", "Ссылка YouTube (youtube.com, youtu.be или Shorts)", "YouTube 連結（youtube.com、youtu.be 或 Shorts）"],
+  videoDuration: ["Тривалість (сек, необовʼязково)", "Duration (sec, optional)", "Длительность (сек, необязательно)", "時長（秒，選填）"],
+  videoWatch: ["Дивитися", "Watch", "Смотреть", "觀看"],
+  videoPreview: ["Попередній перегляд", "Preview", "Предварительный просмотр", "預覽"],
+  videoPrivacy: ["Увага: режим «Доступ за посиланням» на YouTube не є приватним сховищем. Кожен, хто отримав оригінальне посилання, може переглядати відео поза IRON FORCE. Не публікуйте конфіденційні матеріали, зокрема матеріали неповнолітніх.", "Note: YouTube “anyone with the link” is not private storage. Anyone who receives the original link can watch the video outside IRON FORCE. Do not publish confidential materials here, especially materials involving minors.", "Внимание: режим YouTube «доступ по ссылке» не является приватным хранилищем. Каждый, кто получил оригинальную ссылку, может смотреть видео вне IRON FORCE. Не публикуйте конфиденциальные материалы, особенно материалы несовершеннолетних.", "注意：YouTube 的「知道連結即可觀看」並非私人儲存。取得原始連結的任何人都能在 IRON FORCE 之外觀看影片。請勿在此發布機密資料，尤其是涉及未成年人的資料。"],
+  videoInstruction: ["Як додати: завантажте відео на свій YouTube-канал із видимістю «Доступ за посиланням» і дозволеним вбудовуванням, потім вставте посилання. Перед публікацією перевірте превʼю.", "How to add: upload the video to your YouTube channel with “Anyone with the link” visibility and embedding allowed, then paste the link. Check the preview before publishing.", "Как добавить: загрузите видео на свой YouTube-канал с видимостью «доступ по ссылке» и разрешённым встраиванием, затем вставьте ссылку. Проверьте предпросмотр перед публикацией.", "如何新增：將影片上傳至您的 YouTube 頻道，設定為「知道連結即可觀看」並允許嵌入，然後貼上連結。發布前請檢查預覽。"],
   competitionsNote: ["Закриті змагання, марафони та ECO-ініціативи кімнати проводяться чинними модулями IRON ARENA та IRON ECO без дублювання.", "Closed room competitions, marathons and ECO initiatives run through the existing IRON ARENA and IRON ECO modules without duplication.", "Закрытые соревнования, марафоны и ECO-инициативы комнаты проводятся существующими модулями IRON ARENA и IRON ECO без дублирования.", "房間的封閉競賽、馬拉松與 ECO 活動透過既有的 IRON ARENA 與 IRON ECO 模块舉辦，不重複建立。"],
   openArena: ["Відкрити IRON ARENA", "Open IRON ARENA", "Открыть IRON ARENA", "開啟 IRON ARENA"],
   openEco: ["Відкрити IRON ECO", "Open IRON ECO", "Открыть IRON ECO", "開啟 IRON ECO"],
@@ -270,6 +278,15 @@ export function RoomCabinet({ react, t, locale, api, accountId, onLogin, navigat
   const [matQuery, setMatQuery] = useState("");
   const [showArchivedMats, setShowArchivedMats] = useState(false);
 
+  const [videos, setVideos] = useState<AnyMap[]>([]);
+  const [videoForm, setVideoForm] = useState<AnyMap>({ url: "", title: "", description: "", category: "", durationSec: "", pinned: false });
+  const [editingVideo, setEditingVideo] = useState("");
+  const [videoQuery, setVideoQuery] = useState("");
+  const [videoCategory, setVideoCategory] = useState("");
+  const [playingVideo, setPlayingVideo] = useState("");
+  const [previewYoutubeId, setPreviewYoutubeId] = useState("");
+  const [playingPreview, setPlayingPreview] = useState(false);
+
   const [programs, setPrograms] = useState<AnyMap[]>([]);
   const [trainings, setTrainings] = useState<AnyMap[]>([]);
   const [assignForm, setAssignForm] = useState<AnyMap>({
@@ -330,6 +347,30 @@ export function RoomCabinet({ react, t, locale, api, accountId, onLogin, navigat
   const dateFmt = (ts: number) => { try { return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(ts)); } catch { return new Date(ts).toISOString(); } };
   const dayFmt = (d: string) => { try { return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(d + "T00:00:00Z")); } catch { return d; } };
   const roleLabel = (r: string) => r === "owner" ? L("roleOwner") : r === "coach" ? L("roleCoach") : r === "assistant" ? L("roleAssistant") : L("roleAthlete");
+  const youtubeIdOf = (value: string): string | null => {
+    const raw = (value ?? "").trim();
+    if (/^[A-Za-z0-9_-]{11}$/.test(raw)) return raw;
+    try {
+      const parsed = new URL(raw);
+      if (!["http:", "https:"].includes(parsed.protocol)) return null;
+      const host = parsed.hostname.toLowerCase();
+      const parts = parsed.pathname.split("/").filter(Boolean);
+      let candidate: string | null = null;
+      if (host === "youtu.be" || host === "www.youtu.be") candidate = parts[0] ?? null;
+      else if (["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "www.youtube-nocookie.com", "youtube-nocookie.com"].includes(host)) {
+        if (parts[0] === "watch") candidate = parsed.searchParams.get("v");
+        else if (["shorts", "embed", "live", "v"].includes(parts[0])) candidate = parts[1] ?? null;
+      }
+      return candidate && /^[A-Za-z0-9_-]{11}$/.test(candidate) ? candidate : null;
+    } catch { return null; }
+  };
+  const youtubeEmbed = (id: string) => `https://www.youtube-nocookie.com/embed/${id}`;
+  const youtubeThumb = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+  const videoPlayer = (id: string, title: string) => el("iframe", {
+    src: youtubeEmbed(id), title, className: "room-video-frame", loading: "lazy",
+    allowFullScreen: true, referrerPolicy: "strict-origin-when-cross-origin",
+    allow: "accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share",
+  });
   const inviteLinkOf = (code: string) => window.location.origin + "/room?invite=" + code;
   const copyText = (value: string) => act(async () => {
     await navigator.clipboard.writeText(value);
@@ -400,6 +441,13 @@ export function RoomCabinet({ react, t, locale, api, accountId, onLogin, navigat
     const arch = showArchivedMats ? "&archived=1" : "";
     const data = await api(rc(`rooms/${id}/materials?${q}${arch}`)) as AnyMap;
     setMaterials(data.materials ?? []);
+  }
+  async function loadVideos(id: string) {
+    const params: string[] = [];
+    if (videoQuery.trim()) params.push("q=" + encodeURIComponent(videoQuery.trim()));
+    if (videoCategory) params.push("category=" + encodeURIComponent(videoCategory));
+    const data = await api(rc(`rooms/${id}/videos${params.length ? "?" + params.join("&") : ""}`)) as AnyMap;
+    setVideos(data.videos ?? []);
   }
   async function loadCalendar(id: string) {
     const data = await api(rc(`rooms/${id}/calendar?from=${calFrom}&to=${calTo}`)) as AnyMap;
@@ -474,6 +522,7 @@ export function RoomCabinet({ react, t, locale, api, accountId, onLogin, navigat
     void loadRequests(selectedId);
     void loadFeed(selectedId);
     void loadMaterials(selectedId);
+    void loadVideos(selectedId);
     void loadCalendar(selectedId);
     void loadAchievements(selectedId);
     void loadInvites(selectedId);
@@ -487,6 +536,9 @@ export function RoomCabinet({ react, t, locale, api, accountId, onLogin, navigat
     }
   }, [matQuery, showArchivedMats]);
   useEffect(() => {
+    if (selectedId && accountId) void loadVideos(selectedId);
+  }, [videoQuery, videoCategory]);
+  useEffect(() => {
     if (selectedId && accountId) void loadCalendar(selectedId);
   }, [calFrom, calTo]);
   useEffect(() => {
@@ -495,6 +547,7 @@ export function RoomCabinet({ react, t, locale, api, accountId, onLogin, navigat
     else if (tab === "members") { void loadMembers(selectedId); void loadRequests(selectedId); }
     else if (tab === "feed") void loadFeed(selectedId);
     else if (tab === "materials") void loadMaterials(selectedId);
+    else if (tab === "videos") void loadVideos(selectedId);
     else if (tab === "calendar" || tab === "competitions") void loadCalendar(selectedId);
     else if (tab === "trainings") void loadTrainings(selectedId);
     else if (tab === "achievements") void loadAchievements(selectedId);
@@ -506,6 +559,7 @@ export function RoomCabinet({ react, t, locale, api, accountId, onLogin, navigat
   const isOwner = roomRole === "owner";
   const isRoomCoach = roomRole === "coach";
   const isManager = ["owner", "coach", "assistant"].includes(roomRole);
+  const canPublishVideo = isOwner || isRoomCoach;
   const canInvite = isOwner || isRoomCoach;
   const selectedRoom = rooms.find((r) => r.id === selectedId);
 
@@ -977,6 +1031,77 @@ export function RoomCabinet({ react, t, locale, api, accountId, onLogin, navigat
     );
   }
 
+  function videosView() {
+    const categories = [...new Set(videos.map((v: AnyMap) => String(v.category ?? "")).filter(Boolean))];
+    const durationLabel = (sec: number | null) => sec === null || sec === undefined ? "" : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+    const formYoutubeId = youtubeIdOf(String(videoForm.url ?? ""));
+    return el("div", { key: "videos" },
+      el("h3", null, L("tabVideos")),
+      el("div", { className: "coach-row" },
+        field(L("search"), textInput(videoQuery, setVideoQuery), "vq"),
+        field(L("matCategory"), select(videoCategory, (v) => setVideoCategory(v), ["", ...categories], (o) => o === "" ? "—" : o), "vc"),
+      ),
+      canPublishVideo ? el("div", { className: "coach-form" },
+        el("h4", null, editingVideo ? L("edit") : L("addVideo")),
+        el("p", { className: "coach-meta" }, L("videoInstruction")),
+        field(L("videoUrl"), textInput(videoForm.url, (v) => { setVideoForm((p: AnyMap) => ({ ...p, url: v })); setPreviewYoutubeId(""); setPlayingPreview(false); }), "vu"),
+        field(L("matTitle"), textInput(videoForm.title, (v) => setVideoForm((p: AnyMap) => ({ ...p, title: v }))), "vt"),
+        field(L("description"), textArea(videoForm.description, (v) => setVideoForm((p: AnyMap) => ({ ...p, description: v }))), "vd"),
+        field(L("matCategory"), textInput(videoForm.category, (v) => setVideoForm((p: AnyMap) => ({ ...p, category: v }))), "vcg"),
+        field(L("videoDuration"), textInput(videoForm.durationSec, (v) => setVideoForm((p: AnyMap) => ({ ...p, durationSec: v })), { type: "number", min: 0, max: 86400, inputMode: "numeric" }), "vdu"),
+        el("label", { className: "coach-check" }, check(videoForm.pinned, (v) => setVideoForm((p: AnyMap) => ({ ...p, pinned: v }))), L("matPinned")),
+        el("p", { className: "coach-meta", role: "alert" }, L("videoPrivacy")),
+        formYoutubeId || previewYoutubeId ? el("div", { className: "room-video-preview" },
+          el("img", { className: "room-video-thumb", src: youtubeThumb(previewYoutubeId || formYoutubeId || ""), alt: videoForm.title ?? "", loading: "lazy" }),
+          playingPreview ? videoPlayer(previewYoutubeId || formYoutubeId || "", videoForm.title ?? "") : el("button", { className: "button secondary", onClick: () => { setPreviewYoutubeId(formYoutubeId || previewYoutubeId); setPlayingPreview(true); } }, L("videoPreview")),
+        ) : null,
+        el("div", { className: "coach-actions" },
+          el("button", { className: "button secondary", disabled: busy || !formYoutubeId, onClick: () => { setPreviewYoutubeId(formYoutubeId || ""); setPlayingPreview(true); } }, L("videoPreview")),
+          el("button", { className: "button primary", disabled: busy, onClick: () => act(async () => {
+            const payload: AnyMap = {
+              youtubeUrl: videoForm.url, title: videoForm.title, description: videoForm.description,
+              category: videoForm.category, pinned: !!videoForm.pinned,
+            };
+            const dur = String(videoForm.durationSec ?? "").trim();
+            payload.durationSec = dur === "" ? null : Number(dur);
+            if (editingVideo) await api(rc(`rooms/${selectedId}/videos/${editingVideo}`), "PUT", payload);
+            else await api(rc(`rooms/${selectedId}/videos`), "POST", payload);
+            setVideoForm({ url: "", title: "", description: "", category: "", durationSec: "", pinned: false });
+            setEditingVideo(""); setPreviewYoutubeId(""); setPlayingPreview(false);
+            await loadVideos(selectedId);
+          }) }, editingVideo ? L("save") : L("addVideo")),
+          editingVideo ? el("button", { className: "button secondary", onClick: () => { setEditingVideo(""); setVideoForm({ url: "", title: "", description: "", category: "", durationSec: "", pinned: false }); setPreviewYoutubeId(""); setPlayingPreview(false); } }, L("dismiss")) : null,
+        ),
+      ) : null,
+      videos.length ? el("div", { className: "coach-cards" }, videos.map((v: AnyMap) => el("article", { key: v.id, className: "coach-card" },
+        v.pinned === 1 ? el("span", { className: "coach-meta" }, L("pinnedBadge")) : null,
+        el("h4", null, v.title ?? ""),
+        el("p", { className: "coach-meta" }, `${v.category ?? ""} · ${v.coachName ?? ""}${v.durationSec !== null && v.durationSec !== undefined ? " · " + durationLabel(v.durationSec) : ""}`),
+        playingVideo === v.id
+          ? videoPlayer(v.youtubeId, v.title ?? "")
+          : el("button", { className: "room-video-watch", onClick: () => setPlayingVideo(v.id) },
+            el("img", { className: "room-video-thumb", src: youtubeThumb(v.youtubeId), alt: v.title ?? "", loading: "lazy" }),
+            el("span", null, L("videoWatch"))),
+        v.description ? el("p", null, v.description) : null,
+        canPublishVideo ? el("div", { className: "coach-actions" },
+          el("button", { className: "button secondary", onClick: () => {
+            setEditingVideo(v.id);
+            setVideoForm({ url: `https://www.youtube.com/watch?v=${v.youtubeId}`, title: v.title ?? "", description: v.description ?? "", category: v.category ?? "", durationSec: v.durationSec ?? "", pinned: v.pinned === 1 });
+          } }, L("edit")),
+          el("button", { className: "button secondary", disabled: busy, onClick: () => act(async () => {
+            await api(rc(`rooms/${selectedId}/videos/${v.id}`), "PUT", { pinned: v.pinned !== 1 });
+            await loadVideos(selectedId);
+          }) }, v.pinned === 1 ? L("unpin") : L("pin")),
+          el("button", { className: "button secondary", disabled: busy, onClick: () => act(async () => {
+            await api(rc(`rooms/${selectedId}/videos/${v.id}`), "DELETE");
+            if (playingVideo === v.id) setPlayingVideo("");
+            await loadVideos(selectedId);
+          }) }, L("delete")),
+        ) : null,
+      ))) : el("p", { className: "coach-empty" }, L("noData")),
+    );
+  }
+
   function competitionsView() {
     const items = calendar ?? { arena: [], eco: [] };
     return el("div", { key: "competitions" },
@@ -1152,7 +1277,7 @@ export function RoomCabinet({ react, t, locale, api, accountId, onLogin, navigat
   const tabs: [string, string][] = [
     ["rooms", L("tabRooms")], ["overview", L("tabOverview")], ["members", L("tabMembers")],
     ["feed", L("tabFeed")], ["trainings", L("tabTrainings")], ["programs", L("tabPrograms")],
-    ["calendar", L("tabCalendar")], ["materials", L("tabMaterials")], ["competitions", L("tabCompetitions")],
+    ["calendar", L("tabCalendar")], ["materials", L("tabMaterials")], ["videos", L("tabVideos")], ["competitions", L("tabCompetitions")],
     ["comms", L("tabComms")], ["achievements", L("tabAchievements")], ["manage", L("tabManage")],
   ];
   const view = tab === "rooms" ? roomsView()
@@ -1163,6 +1288,7 @@ export function RoomCabinet({ react, t, locale, api, accountId, onLogin, navigat
     : tab === "programs" ? programsView()
     : tab === "calendar" ? calendarView()
     : tab === "materials" ? materialsView()
+    : tab === "videos" ? videosView()
     : tab === "competitions" ? competitionsView()
     : tab === "comms" ? commsView()
     : tab === "achievements" ? achievementsView()

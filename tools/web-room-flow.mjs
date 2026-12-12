@@ -148,6 +148,30 @@ export async function checkWebRoom(api, db, mailToken, { web, appOrigin }) {
     await tab(athletePage, "Materials");
     await athletePage.locator(".coach-card", { hasText: "Browser Squat Guide" }).waitFor();
 
+    // Video room: coach previews then publishes a YouTube Unlisted video;
+    // athlete sees the thumbnail and loads the nocookie player on click.
+    await tab(page, "Video room");
+    const videoForm = page.locator(".coach-form");
+    await videoForm.getByLabel(/YouTube link/).fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+    await videoForm.getByLabel("Title", { exact: true }).fill("Browser Squat Video");
+    await videoForm.getByLabel("Category").fill("technique");
+    await videoForm.locator(".coach-actions").getByRole("button", { name: "Preview" }).click();
+    const previewFrame = page.locator("iframe.room-video-frame").first();
+    await previewFrame.waitFor({ state: "attached" });
+    assert.match(await previewFrame.getAttribute("src"), /youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/);
+    await videoForm.getByRole("button", { name: "Add video" }).click();
+    await page.locator(".coach-flash").waitFor();
+    await page.locator(".coach-card", { hasText: "Browser Squat Video" }).waitFor();
+    await shot(page, "room-videos-en.png");
+    await tab(athletePage, "Video room");
+    const athleteVideo = athletePage.locator(".coach-card", { hasText: "Browser Squat Video" });
+    await athleteVideo.waitFor();
+    await athleteVideo.getByRole("button", { name: "Watch" }).click();
+    const athleteFrame = athleteVideo.locator("iframe.room-video-frame");
+    await athleteFrame.waitFor({ state: "attached" });
+    assert.match(await athleteFrame.getAttribute("src"), /youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/);
+    await shot(athletePage, "room-videos-athlete-en.png");
+
     // Room session through the calendar form; athlete sees it.
     await tab(page, "Calendar");
     const start = new Date(Date.now() + 3600e3); start.setMinutes(0, 0, 0);
@@ -245,7 +269,7 @@ export async function checkWebRoom(api, db, mailToken, { web, appOrigin }) {
     const zh = await openRoom(browser, appOrigin, coach.cookie, { locale: "zh-Hant", theme: "dark" });
     await zh.getByRole("button", { name: /我的房間/ }).waitFor();
 
-    console.log("IRON ROOM browser flow passed: create room, invite+QR, join via link presentation, members, feed announce/post/comment/reaction, materials, calendar session, program assign + athlete completion, achievements, competitions, SOCIAL comms, revoke+audit, isolation, persistence, mobile, uk/ru/zh-Hant + light/dark.");
+    console.log("IRON ROOM browser flow passed: create room, invite+QR, join via link presentation, members, feed announce/post/comment/reaction, materials, video room preview+publish+nocookie watch, calendar session, program assign + athlete completion, achievements, competitions, SOCIAL comms, revoke+audit, isolation, persistence, mobile, uk/ru/zh-Hant + light/dark.");
   } finally {
     await browser.close();
   }

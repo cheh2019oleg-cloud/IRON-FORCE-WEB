@@ -170,10 +170,17 @@ async function moderator({ db, account, adminUserId, tokenHash }, now) {
   if (!account || !tokenHash) return false;
   const isOwner = !!adminUserId && account.id === adminUserId.trim();
   if (!isOwner) {
-    const grant = await db.prepare("SELECT role FROM admin_grants WHERE user_id=? AND revoked_at IS NULL").bind(account.id).first().catch(() => null);
-    if (!grant || !["admin", "junior_operator"].includes(grant.role)) return false;
+    let grant = await db.prepare("SELECT role,permissions FROM admin_grants WHERE user_id=? AND revoked_at IS NULL AND suspended_at IS NULL").bind(account.id).first().catch(() => "lookup_failed");
+    if (grant === "lookup_failed") {
+      const fallback = await db.prepare("SELECT role FROM admin_grants WHERE user_id=? AND revoked_at IS NULL").bind(account.id).first().catch(() => null);
+      grant = fallback && ["admin", "junior_operator"].includes(fallback.role) ? fallback : null;
+    }
+    if (!grant) return false;
+    let permissions = [];
+    try { permissions = JSON.parse(grant.permissions ?? "[]"); } catch { permissions = []; }
+    if (!["admin", "junior_operator"].includes(grant.role) && !permissions.includes("junior.view") && !permissions.includes("junior.edit")) return false;
   }
-  const row = await db.prepare("SELECT 1 FROM admin_sessions WHERE session_hash=? AND expires_at>?").bind(tokenHash, now).first();
+  const row = await db.prepare("SELECT 1 FROM admin_sessions WHERE session_hash=? AND expires_at>? UNION ALL SELECT 1 FROM admin_cabinet_sessions WHERE session_hash=? AND expires_at>? LIMIT 1").bind(tokenHash, now, tokenHash, now).first().catch(() => null);
   return !!row;
 }
 

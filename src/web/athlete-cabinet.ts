@@ -262,7 +262,7 @@ function loc(values: Localized, locale: string): string {
 }
 
 type PlanItem = { exercise: string; sets: number; reps: number; seconds?: number; rest: number; weightGrams?: number };
-type SessionLog = { exerciseId: string; reps: number; weightGrams: number };
+type SessionLog = { exerciseId: string; reps: number; weightGrams: number; durationSec?: number };
 type ActiveSession = {
   id: string; title: string; sourceId: string | null;
   items: PlanItem[]; logs: SessionLog[]; sentLogs: number; workoutCreated: boolean;
@@ -568,7 +568,7 @@ export function AthleteCabinet({ react, locale, api, accountId, onLogin }: Props
       }
       while (current.sentLogs < current.logs.length) {
         const log = current.logs[current.sentLogs];
-        await api("workouts/" + current.id + "/sets", "POST", { exerciseId: log.exerciseId, reps: log.reps, weightGrams: log.weightGrams });
+        await api("workouts/" + current.id + "/sets", "POST", log.durationSec ? { exerciseId: log.exerciseId, durationSec: log.durationSec, weightGrams: log.weightGrams } : { exerciseId: log.exerciseId, reps: log.reps, weightGrams: log.weightGrams });
         current = { ...current, sentLogs: current.sentLogs + 1 };
         persistSession(current);
       }
@@ -749,9 +749,10 @@ export function AthleteCabinet({ react, locale, api, accountId, onLogin }: Props
       const timed = Boolean(item?.seconds);
       const logSet = () => {
         if (!item || session.phase !== "training") return;
-        const reps = timed ? (item.seconds ?? 0) : Math.max(1, Math.round(Number(setRepsInput) || item.reps));
+        const durationSec = timed ? Math.min(3600, Math.max(1, Math.round(Number(setRepsInput) || item.seconds || 30))) : 0;
+        const reps = timed ? 0 : Math.max(1, Math.round(Number(setRepsInput) || item.reps));
         const weightGrams = Math.max(0, Math.round((Number(setWeightInput) || 0) * 1000));
-        const logs = [...session.logs, { exerciseId: item.exercise, reps, weightGrams }];
+        const logs = [...session.logs, { exerciseId: item.exercise, reps, weightGrams, ...(durationSec ? { durationSec } : {}) }];
         const lastSet = session.setIndex + 1 >= item.sets;
         const lastExercise = lastSet && session.exIndex + 1 >= session.items.length;
         const next: ActiveSession = {
@@ -1024,7 +1025,7 @@ export function AthleteCabinet({ react, locale, api, accountId, onLogin }: Props
             ),
             w.notes ? el("p", { className: "athlete-hint" }, w.notes) : null,
             open ? el("div", null,
-              workoutSets.length ? el("ul", { className: "athlete-list" }, ...workoutSets.map((s: any) => el("li", { key: s.id }, `${exName(s.exercise_id)} · ${s.reps} × ${(s.weight_grams / 1000).toFixed(1)} kg`))) : el("p", { className: "athlete-hint" }, text("noRecords")),
+              workoutSets.length ? el("ul", { className: "athlete-list" }, ...workoutSets.map((s: any) => el("li", { key: s.id }, `${exName(s.exercise_id)} · ${s.duration_sec ? `${s.duration_sec} ${text("seconds")}` : `${s.reps}`} × ${(s.weight_grams / 1000).toFixed(1)} kg`))) : el("p", { className: "athlete-hint" }, text("noRecords")),
               el("p", { className: "athlete-hint" }, `${text("volume")}: ${(workoutSets.reduce((a: number, s: any) => a + s.reps * s.weight_grams, 0) / 1000).toFixed(1)} kg · ${workoutSets.length} ${text("setsWord")}`),
             ) : null,
             editing ? el("form", { className: "athlete-form", onSubmit: (event: any) => { event.preventDefault(); const form = new FormData(event.currentTarget); void run(async () => { await api("workouts/" + w.id, "PUT", { title: String(form.get("title") ?? ""), date: String(form.get("date") ?? ""), minutes: Number(form.get("minutes")), rpe: form.get("rpe") ? Number(form.get("rpe")) : null, notes: String(form.get("notes") ?? "") }); setEditWorkoutId(null); await loadData(); flashSaved(); }); } },
@@ -1118,7 +1119,7 @@ export function AthleteCabinet({ react, locale, api, accountId, onLogin }: Props
       el("section", { className: "athlete-panel" },
         el("h4", null, text("records")),
         (analytics?.records ?? []).length ? el("ul", { className: "athlete-list" },
-          ...(analytics.records as any[]).map((r: any) => el("li", { key: r.exercise_id }, `${exName(r.exercise_id)} · ${(r.max_weight_grams / 1000).toFixed(1)} kg · ${r.max_reps} ${text("reps")} · ${r.recorded_sets} ${text("setsWord")}`)),
+          ...(analytics.records as any[]).map((r: any) => el("li", { key: r.exercise_id }, `${exName(r.exercise_id)} · ${(r.max_weight_grams / 1000).toFixed(1)} kg · ${r.max_duration_sec ? `${r.max_duration_sec} ${text("seconds")}` : `${r.max_reps} ${text("reps")}`} · ${r.recorded_sets} ${text("setsWord")}`)),
         ) : el("p", { className: "athlete-hint" }, text("noData")),
       ),
       el("section", { className: "athlete-panel" },

@@ -1,11 +1,14 @@
 // ADMIN CENTER FINAL 1.0.0 sidecar. Mounted at /api/v1/admin/cabinet/*
 // before the legacy owner console (admin() in worker.mjs), which keeps
 // serving TOTP unlock and the old owner endpoints for compatibility.
-// Authorization: platform owner (IRON_ADMIN_USER_ID, TOTP) or a delegated
-// grant in admin_grants (admin/moderator/support/junior_operator/observer),
-// issued/revoked by the owner only. Delegated admins unlock an admin session
-// with a fresh password confirmation; every critical action is audited in
-// admin_audit and critical mutations require {confirm:true} where specified.
+// FINAL STABILIZATION: authorization is owner (implicit all permissions) or a
+// delegated grant in admin_grants carrying an explicit JSON permission list
+// (default: none). Grant roles remain as labels/presets only. Cabinet unlock
+// requires the account password plus a TOTP code when the administrator has
+// one (owner: IRON_ADMIN_TOTP_SECRET; delegated admins: own enrolled secret,
+// encrypted at rest). Cabinet sessions live in admin_cabinet_sessions and
+// never satisfy the legacy TOTP-backed admin() endpoints. Every critical
+// action is audited in admin_audit.
 // Child data: JUNIOR administration exposes aggregates and consent metadata
 // only — never bulk child profiles, never age edits, never revoked-consent
 // restoration.
@@ -18,36 +21,22 @@ const modules10 = ["athlete", "ai", "zero", "will", "social", "arena", "eco", "c
 const caseSources = ["post", "comment", "profile", "message", "room", "arena", "eco", "privacy", "junior"];
 const caseStatuses = ["new", "in_progress", "needs_info", "upheld", "rejected", "closed", "appealed"];
 
-const perms = {
-  dashboard: ["owner", "admin", "moderator", "support", "junior_operator", "observer"],
-  usersRead: ["owner", "admin", "moderator", "support", "observer"],
-  usersWrite: ["owner", "admin"],
-  grants: ["owner"],
-  coachesRead: ["owner", "admin", "moderator", "support", "observer"],
-  roomsRead: ["owner", "admin", "moderator", "support", "observer"],
-  roomsWrite: ["owner", "admin"],
-  juniorRead: ["owner", "admin", "junior_operator", "observer"],
-  juniorReviews: ["owner", "admin", "junior_operator"],
-  moderationRead: ["owner", "admin", "moderator", "support", "observer"],
-  moderationDecide: ["owner", "admin", "moderator"],
-  arenaEcoRead: ["owner", "admin", "moderator", "support", "observer"],
-  arenaEcoWrite: ["owner", "admin"],
-  aiRead: ["owner", "admin", "observer"],
-  aiWrite: ["owner", "admin"],
-  modulesRead: ["owner", "admin", "moderator", "support", "junior_operator", "observer"],
-  modulesWrite: ["owner", "admin"],
-  catalogsRead: ["owner", "admin", "moderator", "support", "junior_operator", "observer"],
-  analytics: ["owner", "admin", "moderator", "support", "junior_operator", "observer"],
-  infra: ["owner", "admin", "observer"],
-  mailRead: ["owner", "admin", "support", "observer"],
-  mailTest: ["owner", "admin"],
-  security: ["owner", "admin", "observer"],
-  auditRead: ["owner", "admin", "observer"],
-  backupsRead: ["owner", "admin", "observer"],
-  backupsWrite: ["owner"],
-  settingsRead: ["owner", "admin", "observer"],
-  settingsWrite: ["owner", "admin"],
+const PERMISSION_KEYS = [
+  "dashboard.view", "users.view", "users.edit", "coaches.view", "rooms.view", "rooms.edit",
+  "junior.view", "junior.edit", "moderation.view", "moderation.edit", "support.view", "support.edit",
+  "arena.view", "arena.edit", "eco.view", "eco.edit", "ai.view", "ai.edit", "modules.view", "modules.edit",
+  "catalogs.view", "analytics.view", "infra.view", "mail.view", "mail.edit", "security.view",
+  "audit.view", "backups.view", "backups.edit", "settings.view", "settings.edit", "grants.view", "grants.edit",
+];
+const permissionPresets = {
+  admin: PERMISSION_KEYS.filter((k) => !k.startsWith("grants.")),
+  moderator: ["dashboard.view", "users.view", "moderation.view", "moderation.edit", "support.view", "audit.view"],
+  support: ["dashboard.view", "users.view", "support.view", "support.edit"],
+  junior_operator: ["dashboard.view", "junior.view", "junior.edit"],
+  observer: ["dashboard.view", "analytics.view", "infra.view", "audit.view", "security.view", "catalogs.view", "modules.view"],
 };
+const validPermissions = (list) => [...new Set((Array.isArray(list) ? list : []).filter((k) => PERMISSION_KEYS.includes(k)))];
+const parsePermissions = (raw) => { try { return validPermissions(JSON.parse(raw ?? "[]")); } catch { return []; } };
 
 function json(body, status = 200, headers = {}) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow", ...headers } });
@@ -65,14 +54,100 @@ async function passwordHash(password, salt) {
 
 async function resolveAdmin(db, account, adminUserId) {
   if (!account) return null;
-  if (adminUserId && account.id === adminUserId.trim()) return { role: "owner", userId: account.id };
-  const g = await db.prepare("SELECT role FROM admin_grants WHERE user_id=? AND revoked_at IS NULL").bind(account.id).first().catch(() => null);
-  return g ? { role: g.role, userId: account.id } : null;
+  if (adminUserId && account.id === adminUserId.trim()) return { role: "owner", userId: account.id, isOwner: true, permissions: new Set(PERMISSION_KEYS) };
+  const g = await db.prepare("SELECT role,permissions FROM admin_grants WHERE user_id=? AND revoked_at IS NULL AND suspended_at IS NULL").bind(account.id).first().catch(() => null);
+  return g ? { role: g.role, userId: account.id, isOwner: false, permissions: new Set(parsePermissions(g.permissions)) } : null;
 }
 
 export async function hasAdminGrant(db, userId, roles) {
-  const row = await db.prepare("SELECT role FROM admin_grants WHERE user_id=? AND revoked_at IS NULL").bind(userId).first().catch(() => null);
-  return !!row && roles.includes(row.role);
+  const row = await db.prepare("SELECT role,permissions FROM admin_grants WHERE user_id=? AND revoked_at IS NULL AND suspended_at IS NULL").bind(userId).first().catch(() => null);
+  return !!row && (roles.includes(row.role) || parsePermissions(row.permissions).some((p) => roles.includes(p)));
+}
+
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function base32Decode(input) {
+  const clean = String(input).toUpperCase().replace(/=+$/, "").replace(/\s/g, "");
+  let bits = 0, value = 0; const out = [];
+  for (const ch of clean) {
+    const idx = B32.indexOf(ch);
+    if (idx < 0) return null;
+    value = (value << 5) | idx; bits += 5;
+    if (bits >= 8) { out.push((value >> (bits - 8)) & 255); bits -= 8; }
+  }
+  return new Uint8Array(out);
+}
+function base32Encode(bytes) {
+  let bits = 0, value = 0, out = "";
+  for (const b of bytes) {
+    value = (value << 8) | b; bits += 8;
+    while (bits >= 5) { out += B32[(value >> (bits - 5)) & 31]; bits -= 5; }
+  }
+  if (bits > 0) out += B32[(value << (5 - bits)) & 31];
+  return out;
+}
+async function totpVerify(secret, code, now) {
+  if (typeof code !== "string" || !/^\d{6}$/.test(code)) return null;
+  const keyBytes = base32Decode(secret);
+  if (!keyBytes) return null;
+  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
+  const step = Math.floor(now / 30000);
+  for (const candidate of [step, step - 1, step + 1]) {
+    const buf = new ArrayBuffer(8);
+    new DataView(buf).setUint32(4, candidate >>> 0);
+    const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, buf));
+    const offset = mac[19] & 15;
+    const binary = ((mac[offset] & 127) << 24) | ((mac[offset + 1] & 255) << 16) | ((mac[offset + 2] & 255) << 8) | (mac[offset + 3] & 255);
+    const digits = String(binary % 1000000).padStart(6, "0");
+    let mismatch = 0;
+    for (let i = 0; i < 6; i++) mismatch |= digits.charCodeAt(i) ^ code.charCodeAt(i);
+    if (!mismatch) return candidate;
+  }
+  return null;
+}
+async function totpConsume(db, userId, step) {
+  const consumed = await db.prepare("INSERT INTO admin_totp_steps VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET last_step=excluded.last_step WHERE last_step<excluded.last_step").bind(userId, step).run().catch(() => null);
+  return !!consumed?.meta?.changes;
+}
+async function encryptionKey(context) {
+  const raw = context.totpEncryptionKey;
+  if (!raw) return null;
+  try {
+    const bytes = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0));
+    const derived = await crypto.subtle.digest("SHA-256", bytes);
+    return crypto.subtle.importKey("raw", derived, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+  } catch { return null; }
+}
+async function encryptTotp(context, secret) {
+  const key = await encryptionKey(context);
+  if (!key) return null;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(secret)));
+  const all = new Uint8Array(iv.length + ct.length);
+  all.set(iv); all.set(ct, iv.length);
+  return btoa(String.fromCharCode(...all));
+}
+async function decryptTotp(context, stored) {
+  const key = await encryptionKey(context);
+  if (!key || !stored) return null;
+  try {
+    const all = Uint8Array.from(atob(stored), (c) => c.charCodeAt(0));
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: all.slice(0, 12) }, key, all.slice(12));
+    return new TextDecoder().decode(pt);
+  } catch { return null; }
+}
+async function adminTotpSecret(context, admin) {
+  if (admin.isOwner) return context.totpSecret || null;
+  const row = await context.db.prepare("SELECT secret_enc,confirmed_at FROM admin_totp_secrets WHERE user_id=?").bind(admin.userId).first().catch(() => null);
+  if (!row?.confirmed_at) return null;
+  return decryptTotp(context, row.secret_enc);
+}
+async function mustChangePassword(db, userId) {
+  const row = await db.prepare("SELECT must_change_password FROM account_settings WHERE user_id=?").bind(userId).first().catch(() => null);
+  return row?.must_change_password === 1;
+}
+async function killAdminSessions(db, userId) {
+  await db.prepare("DELETE FROM admin_cabinet_sessions WHERE session_hash IN (SELECT token_hash FROM sessions WHERE user_id=?)").bind(userId).run().catch(() => {});
+  await db.prepare("DELETE FROM admin_sessions WHERE session_hash IN (SELECT token_hash FROM sessions WHERE user_id=?)").bind(userId).run().catch(() => {});
 }
 
 async function audit(db, actorId, action, targetId, now, detail, reason) {
@@ -93,16 +168,38 @@ export async function adminCenterRoute(context, url) {
   const admin = await resolveAdmin(db, account, adminUserId);
   if (!admin) return fail("missing", 404);
   const now = Date.now();
-  const can = (perm) => perms[perm]?.includes(admin.role);
+  const can = (perm) => admin.isOwner || admin.permissions.has(perm);
+  const denied = (perm) => !can(perm) ? fail("role", 403) : null;
+  const forceChange = await mustChangePassword(db, admin.userId);
   const unlocked = async () => {
     if (!tokenHash) return false;
-    const row = await db.prepare("SELECT 1 FROM admin_sessions WHERE session_hash=? AND expires_at>?").bind(tokenHash, now).first().catch(() => null);
-    return !!row;
+    if (await db.prepare("SELECT 1 FROM admin_cabinet_sessions WHERE session_hash=? AND expires_at>?").bind(tokenHash, now).first().catch(() => null)) return true;
+    return !!(await db.prepare("SELECT 1 FROM admin_sessions WHERE session_hash=? AND expires_at>?").bind(tokenHash, now).first().catch(() => null));
   };
 
   if (path === `${base}/access` && method === "GET") {
-    return json({ role: admin.role, unlocked: await unlocked() });
+    return json({ role: admin.role, unlocked: !forceChange && await unlocked(), permissions: [...admin.permissions], mustChangePassword: forceChange, totpRequired: !!(await adminTotpSecret(context, admin)), sportsRole: account.role });
   }
+  if (path === `${base}/change-password` && method === "POST") {
+    if (!tokenHash) return fail("missing", 404);
+    const input = await read();
+    const current = typeof input?.currentPassword === "string" ? input.currentPassword : "";
+    const next = typeof input?.newPassword === "string" ? input.newPassword : "";
+    if (next.length < 8 || next.length > 128 || next === current) return fail("invalid", 400);
+    const user = await db.prepare("SELECT salt,password_hash FROM users WHERE id=?").bind(admin.userId).first();
+    const supplied = await passwordHash(current, user?.salt ?? "invalid-salt");
+    if (!user || supplied.length !== user.password_hash.length || supplied.split("").some((c, i) => c !== user.password_hash[i])) return fail("credentials", 401);
+    const salt = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const hash = await passwordHash(next, salt);
+    await db.batch([
+      db.prepare("UPDATE users SET password_hash=?,salt=? WHERE id=?").bind(hash, salt, admin.userId),
+      db.prepare("UPDATE account_settings SET must_change_password=0 WHERE user_id=?").bind(admin.userId),
+    ]);
+    await killAdminSessions(db, admin.userId);
+    await audit(db, admin.userId, "admin_password_changed", admin.userId, now, admin.role, null);
+    return json({ ok: true, mustChangePassword: false });
+  }
+  if (forceChange) return fail("password_change_required", 403);
   if (path === `${base}/unlock-password` && method === "POST") {
     if (!tokenHash) return fail("missing", 404);
     const bucket = `cabinet-pw:${admin.userId}`;
@@ -113,17 +210,176 @@ export async function adminCenterRoute(context, url) {
     const user = await db.prepare("SELECT salt,password_hash FROM users WHERE id=?").bind(admin.userId).first();
     const supplied = typeof input?.password === "string" ? await passwordHash(input.password, user?.salt ?? "invalid-salt") : "";
     if (!user || supplied.length !== user.password_hash.length || supplied.split("").some((c, i) => c !== user.password_hash[i])) return fail("credentials", 401);
-    await db.prepare("INSERT INTO admin_sessions VALUES (?,?) ON CONFLICT(session_hash) DO UPDATE SET expires_at=excluded.expires_at").bind(tokenHash, now + 15 * 60000).run();
+    const secret = await adminTotpSecret(context, admin);
+    if (secret) {
+      const step = await totpVerify(secret, text(input?.code) || text(input?.totpCode), now);
+      if (step === null || !(await totpConsume(db, admin.userId, step))) return fail("totp", 401);
+    }
+    await db.prepare("INSERT INTO admin_cabinet_sessions VALUES (?,?) ON CONFLICT(session_hash) DO UPDATE SET expires_at=excluded.expires_at").bind(tokenHash, now + 15 * 60000).run();
     await audit(db, admin.userId, "admin_cabinet_unlock", admin.userId, now, admin.role, null);
     return json({ unlocked: true, role: admin.role });
   }
   if (!await unlocked()) return fail("unauthorized", 401);
   const mailConfigured = !!(context.mail?.key || context.mail?.transport);
-  const denied = (perm) => !can(perm) ? fail("role", 403) : null;
   let r;
 
+  if (path === `${base}/profile` && method === "GET") {
+    let totp = { enrolled: false, confirmed: false, pending: false, ownerManaged: admin.isOwner, available: false };
+    if (admin.isOwner) {
+      totp = { ...totp, enrolled: !!context.totpSecret, confirmed: !!context.totpSecret, available: true };
+    } else {
+      const row = await db.prepare("SELECT confirmed_at FROM admin_totp_secrets WHERE user_id=?").bind(admin.userId).first().catch(() => null);
+      totp = { ...totp, enrolled: !!row?.confirmed_at, confirmed: !!row?.confirmed_at, pending: !!row && !row.confirmed_at, available: !!(await encryptionKey(context)) };
+    }
+    return json({
+      userId: admin.userId, name: account.name, email: account.email, sportsRole: account.role,
+      role: admin.role, isOwner: admin.isOwner, permissions: [...admin.permissions],
+      mustChangePassword: false, totp,
+      ageCategory: (await accountAge(db, admin.userId, now).catch(() => ({ category: "unknown" }))).category,
+    });
+  }
+
+  if (path === `${base}/totp/status` && method === "GET") {
+    if (admin.isOwner) return json({ enrolled: !!context.totpSecret, confirmed: !!context.totpSecret, pending: false, ownerManaged: true, available: true });
+    const row = await db.prepare("SELECT confirmed_at,created_at FROM admin_totp_secrets WHERE user_id=?").bind(admin.userId).first().catch(() => null);
+    return json({ enrolled: !!row?.confirmed_at, confirmed: !!row?.confirmed_at, pending: !!row && !row.confirmed_at, ownerManaged: false, available: !!(await encryptionKey(context)) });
+  }
+  if (path === `${base}/totp/enroll/start` && method === "POST") {
+    if (admin.isOwner) return fail("owner_managed", 400);
+    if (!(await encryptionKey(context))) return fail("totp_unavailable", 503);
+    const secret = base32Encode(crypto.getRandomValues(new Uint8Array(20)));
+    const enc = await encryptTotp(context, secret);
+    if (!enc) return fail("totp_unavailable", 503);
+    await db.prepare("INSERT INTO admin_totp_secrets(user_id,secret_enc,confirmed_at,created_at) VALUES (?,?,NULL,?) ON CONFLICT(user_id) DO UPDATE SET secret_enc=excluded.secret_enc,confirmed_at=NULL,created_at=excluded.created_at")
+      .bind(admin.userId, enc, now).run();
+    await db.prepare("DELETE FROM admin_totp_steps WHERE user_id=?").bind(admin.userId).run().catch(() => {});
+    await audit(db, admin.userId, "admin_totp_enroll_start", admin.userId, now, admin.role, null);
+    const label = encodeURIComponent(`Iron Force Web:${account.email}`);
+    return json({ secret, otpauthUrl: `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent("Iron Force Web")}&digits=6&period=30` }, 201);
+  }
+  if (path === `${base}/totp/enroll/confirm` && method === "POST") {
+    if (admin.isOwner) return fail("owner_managed", 400);
+    const input = await read();
+    const row = await db.prepare("SELECT secret_enc,confirmed_at FROM admin_totp_secrets WHERE user_id=?").bind(admin.userId).first().catch(() => null);
+    if (!row || row.confirmed_at) return fail("missing", 404);
+    const secret = await decryptTotp(context, row.secret_enc);
+    if (!secret) return fail("totp_unavailable", 503);
+    const step = await totpVerify(secret, text(input?.code), now);
+    if (step === null || !(await totpConsume(db, admin.userId, step))) return fail("totp", 401);
+    await db.prepare("UPDATE admin_totp_secrets SET confirmed_at=? WHERE user_id=?").bind(now, admin.userId).run();
+    await audit(db, admin.userId, "admin_totp_enroll_confirm", admin.userId, now, admin.role, null);
+    return json({ enrolled: true, confirmed: true });
+  }
+  if (path === `${base}/totp/disable` && method === "POST") {
+    if (admin.isOwner) return fail("owner_managed", 400);
+    const input = await read().catch(() => ({}));
+    const row = await db.prepare("SELECT secret_enc,confirmed_at FROM admin_totp_secrets WHERE user_id=?").bind(admin.userId).first().catch(() => null);
+    if (!row) return fail("missing", 404);
+    if (row.confirmed_at) {
+      const secret = await decryptTotp(context, row.secret_enc);
+      const step = secret ? await totpVerify(secret, text(input?.code), now) : null;
+      if (step === null || !(await totpConsume(db, admin.userId, step))) return fail("totp", 401);
+    }
+    await db.batch([
+      db.prepare("DELETE FROM admin_totp_secrets WHERE user_id=?").bind(admin.userId),
+      db.prepare("DELETE FROM admin_totp_steps WHERE user_id=?").bind(admin.userId),
+    ]).catch(() => {});
+    await audit(db, admin.userId, "admin_totp_disable", admin.userId, now, admin.role, text(input?.reason));
+    return json({ enrolled: false, confirmed: false });
+  }
+
+  const canManageGrantsView = () => admin.isOwner || admin.permissions.has("grants.view") || admin.permissions.has("grants.edit");
+  if (path === `${base}/admins/candidates` && method === "GET") {
+    if (!canManageGrantsView()) return fail("role", 403);
+    const q = text(url.searchParams.get("q")).slice(0, 80);
+    if (q.length < 2) return json({ candidates: [] });
+    const { results } = await db.prepare(`SELECT u.id,u.name,u.email,u.role sportsRole,
+      EXISTS(SELECT 1 FROM admin_grants g WHERE g.user_id=u.id AND g.revoked_at IS NULL) hasGrant
+      FROM users u WHERE instr(lower(u.name),lower(?))>0 OR instr(lower(u.email),lower(?))>0 ORDER BY u.name LIMIT 20`).bind(q, q).all();
+    return json({ candidates: results });
+  }
+  if (path === `${base}/admins` && method === "GET") {
+    if (!canManageGrantsView()) return fail("role", 403);
+    const { results } = await db.prepare(`SELECT g.user_id userId,u.name,u.email,u.role sportsRole,g.role,g.permissions,g.suspended_at suspendedAt,
+      g.granted_by grantedBy,g.granted_at grantedAt,g.revoked_at revokedAt,
+      EXISTS(SELECT 1 FROM admin_totp_secrets t WHERE t.user_id=g.user_id AND t.confirmed_at IS NOT NULL) totpEnrolled
+      FROM admin_grants g JOIN users u ON u.id=g.user_id ORDER BY g.granted_at DESC LIMIT 100`).all().catch(() => ({ results: [] }));
+    const ownerRow = adminUserId ? await db.prepare("SELECT id userId,name,email,role sportsRole FROM users WHERE id=?").bind(adminUserId.trim()).first().catch(() => null) : null;
+    return json({
+      admins: results.map((g) => ({ ...g, permissions: parsePermissions(g.permissions), suspended: !!g.suspendedAt, revoked: !!g.revokedAt, isOwner: false })),
+      owner: ownerRow ? { ...ownerRow, role: "owner", isOwner: true, permissions: [...PERMISSION_KEYS], suspended: false, revoked: false } : null,
+      permissionKeys: PERMISSION_KEYS,
+      presets: Object.fromEntries(Object.entries(permissionPresets).map(([k, v]) => [k, [...v]])),
+      grantRoles,
+    });
+  }
+  if (path === `${base}/admins` && method === "POST") {
+    if (!admin.isOwner) return fail("role", 403);
+    const input = await read();
+    const userId = text(input?.userId), role = text(input?.role) || "admin";
+    if (!uuidPattern.test(userId) || !grantRoles.includes(role)) return fail("invalid", 400);
+    if (input?.permissions !== undefined && !Array.isArray(input.permissions)) return fail("invalid", 400);
+    if (userId === adminUserId?.trim()) return fail("account_protected", 403);
+    if (userId === admin.userId) return fail("forbidden", 403);
+    const target = await db.prepare("SELECT id FROM users WHERE id=?").bind(userId).first();
+    if (!target) return fail("missing", 404);
+    const permissions = JSON.stringify(Array.isArray(input?.permissions) ? validPermissions(input.permissions) : []);
+    const existing = await db.prepare("SELECT revoked_at FROM admin_grants WHERE user_id=?").bind(userId).first().catch(() => null);
+    if (existing && existing.revoked_at === null) return fail("grant_exists", 409);
+    if (existing) {
+      await db.prepare("UPDATE admin_grants SET role=?,permissions=?,granted_by=?,granted_at=?,revoked_at=NULL,suspended_at=NULL WHERE user_id=?").bind(role, permissions, admin.userId, now, userId).run();
+    } else {
+      await db.prepare("INSERT INTO admin_grants(user_id,role,permissions,granted_by,granted_at) VALUES (?,?,?,?,?)").bind(userId, role, permissions, admin.userId, now).run();
+    }
+    await audit(db, admin.userId, "grant_admin", userId, now, role, text(input?.reason).slice(0, 500) || null);
+    await notify(db, userId, admin.userId, "admin_grant", userId, now);
+    return json({ ok: true, userId, role, permissions: JSON.parse(permissions) }, 201);
+  }
+  const adminMatch = path.match(/^\/api\/v1\/admin\/cabinet\/admins\/([0-9a-f-]{36})$/);
+  if (adminMatch && method === "PUT") {
+    if (!admin.isOwner) return fail("role", 403);
+    const userId = adminMatch[1];
+    if (userId === adminUserId?.trim()) return fail("account_protected", 403);
+    const input = await read();
+    const existing = await db.prepare("SELECT role,suspended_at FROM admin_grants WHERE user_id=? AND revoked_at IS NULL").bind(userId).first().catch(() => null);
+    if (!existing) return fail("missing", 404);
+    const sets = [], binds = [];
+    let detail = existing.role;
+    if (input?.role !== undefined) {
+      if (!grantRoles.includes(text(input.role))) return fail("invalid", 400);
+      sets.push("role=?"); binds.push(text(input.role)); detail = text(input.role);
+    }
+    if (input?.permissions !== undefined) {
+      if (!Array.isArray(input.permissions)) return fail("invalid", 400);
+      sets.push("permissions=?"); binds.push(JSON.stringify(validPermissions(input.permissions)));
+    }
+    if (input?.suspended !== undefined) {
+      if (typeof input.suspended !== "boolean") return fail("invalid", 400);
+      sets.push("suspended_at=?"); binds.push(input.suspended ? now : null);
+    }
+    if (!sets.length) return fail("invalid", 400);
+    binds.push(userId);
+    await db.prepare(`UPDATE admin_grants SET ${sets.join(",")} WHERE user_id=? AND revoked_at IS NULL`).bind(...binds).run();
+    if (input?.suspended === true) await killAdminSessions(db, userId);
+    const action = input?.suspended === true ? "suspend_admin_access" : input?.suspended === false ? "unsuspend_admin_access" : "update_admin_grant";
+    await audit(db, admin.userId, action, userId, now, detail, text(input?.reason).slice(0, 500) || null);
+    await notify(db, userId, admin.userId, "admin_grant", userId, now);
+    return json({ ok: true, userId });
+  }
+  if (adminMatch && method === "DELETE") {
+    if (!admin.isOwner) return fail("role", 403);
+    const userId = adminMatch[1];
+    if (userId === adminUserId?.trim()) return fail("account_protected", 403);
+    const result = await db.prepare("UPDATE admin_grants SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL").bind(now, userId).run();
+    if (!result.meta.changes) return fail("missing", 404);
+    await killAdminSessions(db, userId);
+    await audit(db, admin.userId, "revoke_admin", userId, now, null, text((await read().catch(() => ({})))?.reason).slice(0, 500) || null);
+    await notify(db, userId, admin.userId, "admin_grant", userId, now);
+    return json({ ok: true, userId });
+  }
+
   if (path === `${base}/dashboard` && method === "GET") {
-    if ((r = denied("dashboard"))) return r;
+    if ((r = denied("dashboard.view"))) return r;
     const [counts, aiUsage, mailCfg] = await db.batch([
       db.prepare(`SELECT
         (SELECT COUNT(*) FROM users) accounts,
@@ -159,7 +415,7 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/users` && method === "GET") {
-    if ((r = denied("usersRead"))) return r;
+    if ((r = denied("users.view"))) return r;
     const q = text(url.searchParams.get("q")).slice(0, 80);
     const role = text(url.searchParams.get("role"));
     const page = Math.max(1, Number(url.searchParams.get("page") ?? 1) || 1);
@@ -184,11 +440,11 @@ export async function adminCenterRoute(context, url) {
   if (userMatch && method === "POST") {
     const [, targetId, op] = userMatch;
     if (op === "history") {
-      if ((r = denied("usersRead"))) return r;
+      if ((r = denied("users.view"))) return r;
       const { results } = await db.prepare("SELECT id,actor_id actorId,action,target_id targetId,detail,reason,created_at createdAt FROM admin_audit WHERE target_id=? ORDER BY created_at DESC LIMIT 100").bind(targetId).all();
       return json({ history: results });
     }
-    if ((r = denied("usersWrite"))) return r;
+    if ((r = denied("users.edit"))) return r;
     if (targetId === adminUserId?.trim()) return fail("account_protected", 403);
     const input = await read();
     const reason = text(input?.reason).slice(0, 500);
@@ -237,13 +493,13 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/grants` && method === "GET") {
-    if ((r = denied("grants"))) return r;
-    const { results } = await db.prepare(`SELECT g.user_id userId,u.name,u.email,g.role,g.granted_by grantedBy,g.granted_at grantedAt,g.revoked_at revokedAt
-      FROM admin_grants g JOIN users u ON u.id=g.user_id ORDER BY g.granted_at DESC LIMIT 100`).all();
-    return json({ grants: results });
+    if ((r = denied("grants.view"))) return r;
+    const { results } = await db.prepare(`SELECT g.user_id userId,u.name,u.email,g.role,g.permissions,g.suspended_at suspendedAt,g.granted_by grantedBy,g.granted_at grantedAt,g.revoked_at revokedAt
+      FROM admin_grants g JOIN users u ON u.id=g.user_id ORDER BY g.granted_at DESC LIMIT 100`).all().catch(() => ({ results: [] }));
+    return json({ grants: results.map((g) => ({ ...g, permissions: parsePermissions(g.permissions), suspended: !!g.suspendedAt })) });
   }
   if (path === `${base}/grants` && method === "POST") {
-    if ((r = denied("grants"))) return r;
+    if (!admin.isOwner) return fail("role", 403);
     const input = await read();
     const userId = text(input?.userId), role = text(input?.role);
     if (!uuidPattern.test(userId) || !grantRoles.includes(role)) return fail("invalid", 400);
@@ -251,30 +507,36 @@ export async function adminCenterRoute(context, url) {
     if (userId === admin.userId) return fail("forbidden", 403);
     const target = await db.prepare("SELECT role FROM users WHERE id=?").bind(userId).first();
     if (!target) return fail("missing", 404);
+    const permissions = JSON.stringify(Array.isArray(input?.permissions) ? validPermissions(input.permissions) : (permissionPresets[role] ?? []));
     const existing = await db.prepare("SELECT revoked_at FROM admin_grants WHERE user_id=?").bind(userId).first();
     if (existing && existing.revoked_at === null) return fail("grant_exists", 409);
     if (existing) {
-      await db.prepare("UPDATE admin_grants SET role=?,granted_by=?,granted_at=?,revoked_at=NULL WHERE user_id=?").bind(role, admin.userId, now, userId).run();
+      await db.prepare("UPDATE admin_grants SET role=?,permissions=?,granted_by=?,granted_at=?,revoked_at=NULL,suspended_at=NULL WHERE user_id=?").bind(role, permissions, admin.userId, now, userId).run().catch(async () => {
+        await db.prepare("UPDATE admin_grants SET role=?,granted_by=?,granted_at=?,revoked_at=NULL WHERE user_id=?").bind(role, admin.userId, now, userId).run();
+      });
     } else {
-      await db.prepare("INSERT INTO admin_grants(user_id,role,granted_by,granted_at) VALUES (?,?,?,?)").bind(userId, role, admin.userId, now).run();
+      await db.prepare("INSERT INTO admin_grants(user_id,role,permissions,granted_by,granted_at) VALUES (?,?,?,?,?)").bind(userId, role, permissions, admin.userId, now).run().catch(async () => {
+        await db.prepare("INSERT INTO admin_grants(user_id,role,granted_by,granted_at) VALUES (?,?,?,?)").bind(userId, role, admin.userId, now).run();
+      });
     }
     await audit(db, admin.userId, "grant_admin_role", userId, now, role, text(input?.reason));
     return json({ ok: true, role }, 201);
   }
   const grantMatch = path.match(/^\/api\/v1\/admin\/cabinet\/grants\/([0-9a-f-]{36})$/);
   if (grantMatch && method === "DELETE") {
-    if ((r = denied("grants"))) return r;
+    if (!admin.isOwner) return fail("role", 403);
     const userId = grantMatch[1];
     if (userId === adminUserId?.trim()) return fail("account_protected", 403);
     const result = await db.prepare("UPDATE admin_grants SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL").bind(now, userId).run();
     if (!result.meta.changes) return fail("missing", 404);
     await db.prepare("DELETE FROM admin_sessions WHERE session_hash IN (SELECT token_hash FROM sessions WHERE user_id=?)").bind(userId).run().catch(() => {});
+    await db.prepare("DELETE FROM admin_cabinet_sessions WHERE session_hash IN (SELECT token_hash FROM sessions WHERE user_id=?)").bind(userId).run().catch(() => {});
     await audit(db, admin.userId, "revoke_admin_role", userId, now, null, text((await read().catch(() => ({})))?.reason));
     return json({ ok: true });
   }
 
   if (path === `${base}/coaches` && method === "GET") {
-    if ((r = denied("coachesRead"))) return r;
+    if ((r = denied("coaches.view"))) return r;
     const { results } = await db.prepare(`SELECT u.id,u.name,u.email,
       EXISTS(SELECT 1 FROM account_suspensions x WHERE x.user_id=u.id) suspended,
       (SELECT COUNT(*) FROM coach_clients c WHERE c.coach_id=u.id AND c.status='active') activeClients,
@@ -286,7 +548,7 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/rooms` && method === "GET") {
-    if ((r = denied("roomsRead"))) return r;
+    if ((r = denied("rooms.view"))) return r;
     const { results } = await db.prepare(`SELECT r.id,r.title,r.admission_paused admissionPaused,u.name owner,
       p.access_mode accessMode,COALESCE(m.archived,0) archived,
       (SELECT COUNT(*) FROM room_members x WHERE x.room_id=r.id) members
@@ -297,7 +559,7 @@ export async function adminCenterRoute(context, url) {
   }
   const roomMatch = path.match(/^\/api\/v1\/admin\/cabinet\/rooms\/([0-9a-f-]{36})\/(admission|archive)$/);
   if (roomMatch && method === "POST") {
-    if ((r = denied("roomsWrite"))) return r;
+    if ((r = denied("rooms.edit"))) return r;
     const [, roomId, op] = roomMatch;
     const input = await read();
     const room = await db.prepare("SELECT 1 FROM rooms WHERE id=?").bind(roomId).first();
@@ -318,7 +580,7 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/junior/stats` && method === "GET") {
-    if ((r = denied("juniorRead"))) return r;
+    if ((r = denied("junior.view"))) return r;
     const [agg, states, events, corrections] = await db.batch([
       db.prepare(`SELECT (SELECT COUNT(*) FROM junior_profiles) profiles,
         (SELECT COUNT(*) FROM junior_invitations WHERE revoked_at IS NOT NULL) revokedInvitations,
@@ -330,7 +592,7 @@ export async function adminCenterRoute(context, url) {
     return json({ aggregate: agg?.results?.[0] ?? null, invitationStates: states?.results ?? [], consentEvents: events?.results ?? [], ageCorrections: corrections?.results?.[0]?.n ?? null, note: "aggregate metadata only; no child profile data" });
   }
   if (path === `${base}/junior/reviews` && method === "GET") {
-    if ((r = denied("juniorReviews"))) return r;
+    if ((r = denied("junior.view"))) return r;
     const { results } = await db.prepare(`SELECT i.id,r.title team,i.guardian_id guardianId,i.coach_id coachId,i.jurisdiction,i.consent_at consentAt,i.permissions
       FROM junior_invitations i JOIN rooms r ON r.id=i.room_id WHERE i.consent_at IS NOT NULL AND i.verified_at IS NULL
       AND i.revoked_at IS NULL AND i.expires_at>? AND r.owner_id=i.coach_id ORDER BY i.consent_at LIMIT 50`).bind(now).all();
@@ -338,7 +600,7 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/moderation/queue` && method === "GET") {
-    if ((r = denied("moderationRead"))) return r;
+    if ((r = denied("moderation.view"))) return r;
     const [cases, postReports, commentReports, socialReports] = await db.batch([
       db.prepare("SELECT id,source,source_id sourceId,status,assignee_id assigneeId,detail,reason,decision,created_at createdAt,updated_at updatedAt FROM admin_moderation_cases ORDER BY updated_at DESC LIMIT 100"),
       db.prepare("SELECT r.post_id sourceId,r.reason,r.created_at createdAt FROM post_reports r WHERE r.reviewed_at IS NULL ORDER BY r.created_at LIMIT 100"),
@@ -348,7 +610,7 @@ export async function adminCenterRoute(context, url) {
     return json({ cases: cases.results, pendingPosts: postReports.results, pendingComments: commentReports.results, pendingSocial: socialReports.results });
   }
   if (path === `${base}/moderation/cases` && method === "POST") {
-    if ((r = denied("moderationDecide"))) return r;
+    if ((r = denied("moderation.edit"))) return r;
     const input = await read();
     const source = text(input?.source), sourceId = text(input?.sourceId);
     if (!caseSources.includes(source) || !sourceId || sourceId.length > 80) return fail("invalid", 400);
@@ -360,7 +622,7 @@ export async function adminCenterRoute(context, url) {
   }
   const caseMatch = path.match(/^\/api\/v1\/admin\/cabinet\/moderation\/cases\/([0-9a-f-]{36})$/);
   if (caseMatch && method === "PUT") {
-    if ((r = denied("moderationDecide"))) return r;
+    if ((r = denied("moderation.edit"))) return r;
     const input = await read();
     const kase = await db.prepare("SELECT id FROM admin_moderation_cases WHERE id=?").bind(caseMatch[1]).first();
     if (!kase) return fail("missing", 404);
@@ -376,7 +638,7 @@ export async function adminCenterRoute(context, url) {
   }
   const decideMatch = path.match(/^\/api\/v1\/admin\/cabinet\/moderation\/cases\/([0-9a-f-]{36})\/decide$/);
   if (decideMatch && method === "POST") {
-    if ((r = denied("moderationDecide"))) return r;
+    if ((r = denied("moderation.edit"))) return r;
     const input = await read();
     const decision = text(input?.decision), action = text(input?.action) || "none", reason = text(input?.reason).slice(0, 500);
     if (!["upheld", "rejected"].includes(decision) || !reason || !["none", "hide", "restore", "warn", "suspend", "delete"].includes(action)) return fail("invalid", 400);
@@ -410,7 +672,7 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/arena` && method === "GET") {
-    if ((r = denied("arenaEcoRead"))) return r;
+    if ((r = denied("arena.view"))) return r;
     const { results } = await db.prepare(`SELECT e.id,e.title,e.status,e.owner_id ownerId,u.name owner,
       (SELECT COUNT(*) FROM arena_entries x WHERE x.event_id=e.id) participants
       FROM arena_events e JOIN users u ON u.id=e.owner_id ORDER BY e.created_at DESC LIMIT 200`).all();
@@ -418,7 +680,7 @@ export async function adminCenterRoute(context, url) {
   }
   const arenaMatch = path.match(/^\/api\/v1\/admin\/cabinet\/arena\/([0-9a-f-]{36})\/cancel$/);
   if (arenaMatch && method === "POST") {
-    if ((r = denied("arenaEcoWrite"))) return r;
+    if ((r = denied("arena.edit"))) return r;
     const reason = text((await read())?.reason).slice(0, 500);
     if (!reason) return fail("invalid", 400);
     const result = await db.prepare("UPDATE arena_events SET status='cancelled' WHERE id=? AND status<>'finished' AND status<>'cancelled' RETURNING id").bind(arenaMatch[1]).first();
@@ -427,7 +689,7 @@ export async function adminCenterRoute(context, url) {
     return json({ ok: true });
   }
   if (path === `${base}/eco` && method === "GET") {
-    if ((r = denied("arenaEcoRead"))) return r;
+    if ((r = denied("eco.view"))) return r;
     const [events, agg] = await db.batch([
       db.prepare("SELECT id,title,status,created_at createdAt FROM eco_events ORDER BY created_at DESC LIMIT 200"),
       db.prepare("SELECT (SELECT COUNT(*) FROM eco_records) records,(SELECT COUNT(*) FROM eco_challenges) challenges,(SELECT COUNT(*) FROM eco_task_progress) taskProgress"),
@@ -436,7 +698,7 @@ export async function adminCenterRoute(context, url) {
   }
   const ecoMatch = path.match(/^\/api\/v1\/admin\/cabinet\/eco\/([0-9a-f-]{36})\/cancel$/);
   if (ecoMatch && method === "POST") {
-    if ((r = denied("arenaEcoWrite"))) return r;
+    if ((r = denied("eco.edit"))) return r;
     const reason = text((await read())?.reason).slice(0, 500);
     if (!reason) return fail("invalid", 400);
     const result = await db.prepare("UPDATE eco_events SET status='cancelled' WHERE id=? AND status<>'finished' AND status<>'cancelled' RETURNING id").bind(ecoMatch[1]).first().catch(() => null);
@@ -446,7 +708,7 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/ai` && method === "GET") {
-    if ((r = denied("aiRead"))) return r;
+    if ((r = denied("ai.view"))) return r;
     const [cfg, usage] = await db.batch([
       db.prepare("SELECT key,value FROM admin_ai_config"),
       db.prepare("SELECT attempts FROM auth_budget WHERE bucket='model:cloud' AND expires_at>?").bind(now),
@@ -465,7 +727,7 @@ export async function adminCenterRoute(context, url) {
     });
   }
   if (path === `${base}/ai/config` && method === "POST") {
-    if ((r = denied("aiWrite"))) return r;
+    if ((r = denied("ai.edit"))) return r;
     const input = await read();
     const key = text(input?.key), value = input?.value;
     if (!["cloud_enabled", "daily_limit", "fallback_enabled"].includes(key)) return fail("invalid", 400);
@@ -477,14 +739,14 @@ export async function adminCenterRoute(context, url) {
     return json({ ok: true, key, value: String(value) });
   }
   if (path === `${base}/ai/test` && method === "POST") {
-    if ((r = denied("aiWrite"))) return r;
+    if ((r = denied("ai.edit"))) return r;
     const available = !!context.cloudAI;
     await audit(db, admin.userId, "test_ai_configuration", "ai", now, available ? "configured" : "not_configured", null);
     return json({ configured: available, note: "configuration check only; no model call is performed from the admin center" });
   }
 
   if (path === `${base}/modules` && method === "GET") {
-    if ((r = denied("modulesRead"))) return r;
+    if ((r = denied("modules.view"))) return r;
     const { results } = await db.prepare(`SELECT f.module,f.maintenance,f.note,f.updated_at updatedAt,u.name updatedByName
       FROM admin_module_flags f LEFT JOIN users u ON u.id=f.updated_by ORDER BY f.module`).all();
     const flags = Object.fromEntries(results.map((x) => [x.module, x]));
@@ -492,7 +754,7 @@ export async function adminCenterRoute(context, url) {
   }
   const moduleMatch = path.match(/^\/api\/v1\/admin\/cabinet\/modules\/([a-z]+)$/);
   if (moduleMatch && method === "PUT") {
-    if ((r = denied("modulesWrite"))) return r;
+    if ((r = denied("modules.edit"))) return r;
     const mod = moduleMatch[1];
     if (!modules10.includes(mod)) return fail("missing", 404);
     const input = await read();
@@ -504,7 +766,7 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/catalogs` && method === "GET") {
-    if ((r = denied("catalogsRead"))) return r;
+    if ((r = denied("catalogs.view"))) return r;
     const [ecoTasks, arenaDisciplines] = await Promise.all([
       db.prepare("SELECT COUNT(*) n FROM eco_task_progress").first().catch(() => ({ n: null })),
       db.prepare("SELECT COUNT(DISTINCT discipline) n FROM arena_events").first().catch(() => ({ n: null })),
@@ -518,7 +780,7 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/analytics` && method === "GET") {
-    if ((r = denied("analytics"))) return r;
+    if ((r = denied("analytics.view"))) return r;
     const range = text(url.searchParams.get("range")) || "month";
     const span = { day: 86400000, week: 7 * 86400000, month: 30 * 86400000, "90d": 90 * 86400000, all: null }[range];
     const since = span ? now - span : 0;
@@ -537,7 +799,7 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/infra` && method === "GET") {
-    if ((r = denied("infra"))) return r;
+    if ((r = denied("infra.view"))) return r;
     const tables = await db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE type='table'").first().catch(() => null);
     return json({
       database: "ok",
@@ -551,11 +813,11 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/mail` && method === "GET") {
-    if ((r = denied("mailRead"))) return r;
+    if ((r = denied("mail.view"))) return r;
     return json({ configured: mailConfigured, transport: context.mail?.transport ? "service binding" : (context.mail?.key ? "api key (hidden)" : "unset"), note: "no mailbox reading; no OAuth tokens are exposed" });
   }
   if (path === `${base}/mail/test` && method === "POST") {
-    if ((r = denied("mailTest"))) return r;
+    if ((r = denied("mail.edit"))) return r;
     const input = await read();
     const to = text(input?.to).toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to) || to.length > 254) return fail("invalid", 400);
@@ -578,10 +840,10 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/security` && method === "GET") {
-    if ((r = denied("security"))) return r;
+    if ((r = denied("security.view"))) return r;
     const [sessions, grants, totp, restrictions] = await db.batch([
-      db.prepare("SELECT COUNT(*) n FROM admin_sessions WHERE expires_at>?").bind(now),
-      db.prepare("SELECT COUNT(*) n FROM admin_grants WHERE revoked_at IS NULL"),
+      db.prepare("SELECT (SELECT COUNT(*) FROM admin_sessions WHERE expires_at>?) + (SELECT COUNT(*) FROM admin_cabinet_sessions WHERE expires_at>?) n").bind(now, now),
+      db.prepare("SELECT COUNT(*) n FROM admin_grants WHERE revoked_at IS NULL AND suspended_at IS NULL"),
       db.prepare("SELECT attempts FROM auth_budget WHERE bucket LIKE 'totp:%' ORDER BY attempts DESC LIMIT 1"),
       db.prepare("SELECT COUNT(*) n FROM admin_restrictions WHERE expires_at>?").bind(now),
     ]).catch(() => [null, null, null, null]);
@@ -596,10 +858,12 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/audit` && method === "GET") {
-    if ((r = denied("auditRead"))) return r;
+    const mine = url.searchParams.get("actor") === "me";
+    if (!mine && (r = denied("audit.view"))) return r;
     const page = Math.max(1, Number(url.searchParams.get("page") ?? 1) || 1);
     const q = text(url.searchParams.get("q")).slice(0, 80);
     const clauses = [], binds = [];
+    if (mine) { clauses.push("a.actor_id=?"); binds.push(admin.userId); }
     if (q) { clauses.push("(instr(lower(a.action),lower(?))>0 OR instr(lower(a.target_id),lower(?))>0 OR instr(lower(u.name),lower(?))>0)"); binds.push(q, q, q); }
     const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
     const { results } = await db.prepare(`SELECT a.id,a.actor_id actorId,u.name actorName,a.action,a.target_id targetId,a.detail,a.reason,a.created_at createdAt
@@ -608,12 +872,12 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/backups` && method === "GET") {
-    if ((r = denied("backupsRead"))) return r;
+    if ((r = denied("backups.view"))) return r;
     const { results } = await db.prepare("SELECT id,label,size_bytes sizeBytes,sha256,status,note,recorded_by recordedBy,created_at createdAt FROM admin_backups ORDER BY created_at DESC LIMIT 50").all();
     return json({ backups: results, restoreNote: "restore is an operator procedure with wrangler/D1 export; no one-click production restore is performed from the browser" });
   }
   if (path === `${base}/backups` && method === "POST") {
-    if ((r = denied("backupsWrite"))) return r;
+    if ((r = denied("backups.edit"))) return r;
     const input = await read();
     const label = text(input?.label).slice(0, 120), sha = text(input?.sha256).toLowerCase();
     if (!label || !/^[0-9a-f]{64}$/.test(sha) || !whole(input?.sizeBytes, 0, 10000000000) || !["recorded", "verified", "failed"].includes(input?.status)) return fail("invalid", 400);
@@ -625,12 +889,12 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/settings` && method === "GET") {
-    if ((r = denied("settingsRead"))) return r;
+    if ((r = denied("settings.view"))) return r;
     const { results } = await db.prepare("SELECT key,value FROM admin_settings").all();
     return json({ settings: Object.fromEntries(results.map((x) => [x.key, x.value])) });
   }
   if (path === `${base}/settings` && method === "PUT") {
-    if ((r = denied("settingsWrite"))) return r;
+    if ((r = denied("settings.edit"))) return r;
     const input = await read();
     const settings = input?.settings && typeof input.settings === "object" ? input.settings : {};
     const allowed = ["platform_name", "contact_email", "announcement", "registration_open", "maintenance_global"];
@@ -646,13 +910,13 @@ export async function adminCenterRoute(context, url) {
   }
 
   if (path === `${base}/support` && method === "GET") {
-    if ((r = denied("moderationRead"))) return r;
+    if ((r = denied("support.view"))) return r;
     const { results } = await db.prepare("SELECT id,subject,body,created_at createdAt,user_id userId FROM support_requests WHERE closed_at IS NULL ORDER BY created_at LIMIT 50").all();
     return json({ requests: results });
   }
   const supportMatch = path.match(/^\/api\/v1\/admin\/cabinet\/support\/([0-9a-f-]{36})\/close$/);
   if (supportMatch && method === "POST") {
-    if (!["owner", "admin", "support"].includes(admin.role)) return fail("role", 403);
+    if ((r = denied("support.edit"))) return r;
     const result = await db.prepare("UPDATE support_requests SET closed_at=? WHERE id=? AND closed_at IS NULL RETURNING id").bind(now, supportMatch[1]).first();
     if (!result) return fail("missing", 404);
     await audit(db, admin.userId, "close_support", supportMatch[1], now, null, text((await read().catch(() => ({})))?.reason));
