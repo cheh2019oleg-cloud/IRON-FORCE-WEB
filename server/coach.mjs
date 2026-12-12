@@ -15,6 +15,7 @@
 // ai_profiles.birth_year) can only be invited into a coach relationship
 // through a coach-owned room they belong to; unknown birth year is flagged
 // (ageUnknown) instead of silently assumed adult for junior contexts.
+import { accountAge } from "./age.mjs";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const consentCategories = ["profile", "training", "body", "recovery", "attendance"];
 const clientStatuses = ["invited", "requested", "active", "paused", "archived", "ended"];
@@ -66,11 +67,8 @@ async function isSuspended(db, userId) {
   return !!row;
 }
 async function ageInfo(db, userId) {
-  const row = await db.prepare("SELECT birth_year FROM ai_profiles WHERE user_id=?").bind(userId).first();
-  const birthYear = row?.birth_year ?? null;
-  if (!birthYear) return { birthYear: null, ageGroup: "unknown", isMinor: false, ageUnknown: true };
-  const age = new Date().getUTCFullYear() - birthYear;
-  return { birthYear, ageGroup: age < 18 ? "minor" : "adult", isMinor: age < 18, ageUnknown: false };
+  const a = await accountAge(db, userId);
+  return { birthYear: a.birthYear, ageGroup: a.isMinor ? "minor" : a.ageUnknown ? "unknown" : "adult", category: a.category, isMinor: a.isMinor, ageUnknown: a.ageUnknown };
 }
 function parseJsonArray(raw) {
   try { const v = JSON.parse(raw ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; }

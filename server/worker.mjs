@@ -1,4 +1,5 @@
 import { accountMailLocale, accountMailMessage } from "./mail/account-message.mjs";
+import { accountAge, ageOnDate } from "./age.mjs";
 import { juniorRoute, registrationAgeError } from "./junior.mjs";
 import { socialRoute } from "./social.mjs";
 import { arenaRoute } from "./arena.mjs";
@@ -1753,7 +1754,7 @@ async function ironAi({ db, account, path, method, read, cloudAI, cloudAIDailyLi
       mode: assignment ? "coach" : "autonomous",
       settings: current.view,
       athleteProfile: current.athleteProfile,
-      age: aiAgeYears(current.view),
+      age: (await accountAge(db, user)).age,
       coachProgram: assignment ? { id: assignment.id, title: assignment.title, items: JSON.parse(assignment.items) } : null,
       program: programRow ? { id: programRow.id, title: programRow.title, goal: programRow.goal, totalDays: programRow.total_days, createdAt: programRow.created_at, plan: program } : null,
       today: await todaySession(current),
@@ -1771,8 +1772,8 @@ async function ironAi({ db, account, path, method, read, cloudAI, cloudAIDailyLi
     const birthYear = input.birthYear === null || input.birthYear === void 0 ? null : input.birthYear;
     if (!aiGoals.includes(goal) || !aiLevels.includes(level) || !inventory || !inventory.length || limitations.length > 500 || !whole(daysPerWeek, 1, 7) || !whole(minutes, 10, 180) || (birthYear !== null && !whole(birthYear, 1920, 2026))) return fail("invalid", 400);
     if (goal === "fatloss") {
-      const age = birthYear ? new Date().getUTCFullYear() - birthYear : null;
-      if (age === null || age < 18) return fail("age_required", 403);
+      const a = await accountAge(db, user);
+      if (a.age === null || a.age < 18 || a.isMinor) return fail("age_required", 403);
     }
     await db.prepare("INSERT INTO ai_profiles(user_id,goal,level,inventory,limitations,days_per_week,minutes,birth_year,share_progress,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET goal=excluded.goal,level=excluded.level,inventory=excluded.inventory,limitations=excluded.limitations,days_per_week=excluded.days_per_week,minutes=excluded.minutes,birth_year=excluded.birth_year,share_progress=excluded.share_progress,updated_at=excluded.updated_at").bind(user, goal, level, JSON.stringify(inventory), limitations, daysPerWeek, minutes, birthYear, input.shareProgress === true ? 1 : 0, Date.now()).run();
     return json({ settings: aiSettingsView({ goal, level, inventory: JSON.stringify(inventory), limitations, days_per_week: daysPerWeek, minutes, birth_year: birthYear, share_progress: input.shareProgress === true ? 1 : 0 }, null) });
@@ -1797,8 +1798,8 @@ async function ironAi({ db, account, path, method, read, cloudAI, cloudAIDailyLi
     const current = await settings();
     const view = { ...current.view, goal: aiGoals.includes(input.goal) ? input.goal : current.view.goal };
     if (view.goal === "fatloss") {
-      const age = aiAgeYears(view);
-      if (age === null || age < 18) return fail("age_required", 403);
+      const a = await accountAge(db, user);
+      if (a.age === null || a.age < 18 || a.isMinor) return fail("age_required", 403);
     }
     if (input.level && aiLevels.includes(input.level)) view.level = input.level;
     const plan = aiBuildProgram(view, totalDays);
@@ -2086,9 +2087,8 @@ async function training({ db, account, path, method, read, localModelKey, modelG
       const units = input.units === undefined ? current?.units ?? "metric" : ["metric", "imperial"].includes(input.units) ? input.units : undefined;
       if (heightCm === undefined || targetWeightGrams === undefined || space === undefined || units === undefined) return fail("invalid", 400);
       if (targetWeightGrams !== null && targetWeightGrams !== (current?.target_weight_g ?? null)) {
-        const aiRow = await db.prepare("SELECT birth_year FROM ai_profiles WHERE user_id=?").bind(user).first();
-        const age = aiRow?.birth_year ? new Date().getUTCFullYear() - aiRow.birth_year : null;
-        if (age === null || age < 18) return fail("age_required", 403);
+        const a = await accountAge(db, user);
+        if (a.age === null || a.age < 18 || a.isMinor) return fail("age_required", 403);
       }
       await db.prepare("INSERT INTO athlete_profiles (user_id,goal,level,equipment,height_cm,target_weight_g,space,units) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET goal=excluded.goal,level=excluded.level,equipment=excluded.equipment,height_cm=excluded.height_cm,target_weight_g=excluded.target_weight_g,space=excluded.space,units=excluded.units").bind(user, goal, level2, gear, heightCm, targetWeightGrams, space, units).run();
       return json({ profile: { goal, level: level2, equipment: gear, height_cm: heightCm, target_weight_g: targetWeightGrams, space, units } });
@@ -2856,7 +2856,8 @@ var worker_default = {
               DB.prepare("SELECT 1 FROM google_identities LIMIT 1"),
               DB.prepare("SELECT 1 FROM google_challenges LIMIT 1")
             ] : [],
-            ...juniorEnabled ? [DB.prepare("SELECT 1 FROM junior_invitations LIMIT 1"), DB.prepare("SELECT 1 FROM junior_profiles LIMIT 1"), DB.prepare("SELECT 1 FROM junior_activity LIMIT 1")] : []
+            ...juniorEnabled ? [DB.prepare("SELECT 1 FROM junior_invitations LIMIT 1"), DB.prepare("SELECT 1 FROM junior_profiles LIMIT 1"), DB.prepare("SELECT 1 FROM junior_activity LIMIT 1"), DB.prepare("SELECT 1 FROM junior_groups LIMIT 1"), DB.prepare("SELECT 1 FROM junior_programs LIMIT 1")] : [],
+            ...requireAge ? [DB.prepare("SELECT 1 FROM account_birth_dates LIMIT 1")] : []
           ]);
         } catch {
           return json2({ status: "database_unavailable" }, 503);
@@ -2906,6 +2907,12 @@ var worker_default = {
           authorizedHash = hash;
           const inserted = await DB.prepare("INSERT INTO users VALUES (?,?,?,?,?,?) ON CONFLICT(email) DO NOTHING").bind(account2.id, email, name, hash, salt, role).run();
           if (!inserted.meta.changes) return fail2("account", 409);
+          if (requireAge && ageOnDate(input.birthDate, now) !== null) {
+            await DB.batch([
+              DB.prepare("INSERT INTO account_birth_dates(user_id,birth_date,source,updated_at) VALUES (?,?,?,?)").bind(account2.id, input.birthDate, "registration", now),
+              DB.prepare("INSERT INTO account_age_changes(id,user_id,actor_id,kind,old_year,new_year,at) VALUES (?,?,?,?,?,?,?)").bind(crypto.randomUUID(), account2.id, account2.id, "set", null, Number(input.birthDate.slice(0, 4)), now)
+            ]);
+          }
           if (mailReady(mail)) execution.waitUntil(requestAccountLink(DB, email, "verify", mail, accountMailLocale(request.headers.get("Accept-Language"))).catch(() => console.error("Unable to issue registration verification")));
           if (requireVerified) return json2({ account: account2, verificationRequired: true }, 201);
         } else {
@@ -3002,6 +3009,26 @@ var worker_default = {
       }
       if (path === "/api/v1/auth/devices" || path.startsWith("/api/v1/auth/devices/")) {
         return account ? await mobileDevices(DB, account, path, method) : fail2("unauthorized", 401);
+      }
+      if (account && (path === "/api/v1/account/age" && method === "GET")) {
+        const a = await accountAge(DB, account.id);
+        return json2({ category: a.category, isMinor: a.isMinor, ageUnknown: a.ageUnknown, birthDateSet: !!a.birthDate, age: a.age });
+      }
+      if (account && path === "/api/v1/account/birth-date" && method === "POST") {
+        const input = await body();
+        const now = Date.now();
+        const ageError = registrationAgeError({ birthDate: input?.birthDate, jurisdiction: input?.jurisdiction, role: account.role }, true, requireVerified ? IRON_TEEN_AGE_RULES : undefined, now);
+        if (ageError) return fail2(ageError, ageError === "age_required" ? 400 : 403);
+        const existing = await DB.prepare("SELECT birth_date FROM account_birth_dates WHERE user_id=?").bind(account.id).first();
+        if (existing?.birth_date === input.birthDate) return json2({ ok: true, correction: false });
+        if (existing?.birth_date && input?.confirmCorrection !== true) return fail2("correction_confirmation_required", 409);
+        const kind = existing?.birth_date ? "correction" : "set";
+        await DB.batch([
+          DB.prepare("INSERT INTO account_birth_dates(user_id,birth_date,source,updated_at) VALUES (?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET birth_date=excluded.birth_date,source=excluded.source,updated_at=excluded.updated_at").bind(account.id, input.birthDate, kind === "correction" ? "correction" : "backfill", now),
+          DB.prepare("INSERT INTO account_age_changes(id,user_id,actor_id,kind,old_year,new_year,at) VALUES (?,?,?,?,?,?,?)").bind(crypto.randomUUID(), account.id, account.id, kind, existing?.birth_date ? Number(existing.birth_date.slice(0, 4)) : null, Number(input.birthDate.slice(0, 4)), now)
+        ]);
+        const a = await accountAge(DB, account.id, now);
+        return json2({ ok: true, correction: kind === "correction", category: a.category, birthDateSet: true });
       }
       const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: AI, cloudAIDailyLimit: IRON_AI_DAILY_LIMIT, aiModels: IRON_AI_MODELS, geminiTrial: !requireAge && IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT };
       const juniorResponse = await juniorRoute(context, { enabled: juniorEnabled, required: requireAge });

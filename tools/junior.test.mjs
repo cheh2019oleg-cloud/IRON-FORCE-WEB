@@ -81,7 +81,7 @@ for name in sys.argv[1:]:
             statements.append(sql.strip())
             sql = ''
 print(json.dumps(statements))
-`, local("database/schema.sql"), local("database/next/0023_google_identity.sql"), local("database/next/0024_junior.sql")], { encoding: "utf8" }));
+`, local("database/schema.sql"), local("database/next/0023_google_identity.sql")], { encoding: "utf8" }));
     const db = await runtime.getD1Database("DB");
     await db.batch(sql.map(statement => db.prepare(statement)));
     const { value: policy } = await api("junior/policy", 200);
@@ -145,6 +145,74 @@ print(json.dumps(statements))
     const native = (await api("auth/mobile/login", 200, { method: "POST", data: { email: guardian.email, password, device: "Junior test" } })).value;
     const bearer = { bearer: `Bearer ${native.accessToken}` };
     assert.deepEqual((await api(`${childPath}/activity`, 200, bearer)).value.entries, [{ day, activity: "coordination" }]);
+
+    // ---- IRON JUNIOR FINAL: каталог, єдине джерело віку, дозволи, групи, програми, досягнення, звіт
+    const catalog = (await api("junior/catalog", 200, coach.web)).value;
+    assert.ok(catalog.exercises.length >= 40, "catalog has 40+ exercises");
+    assert.ok(catalog.exercises.every(e => e.bands.length >= 1 && e.category && e.equipment && e.supervision));
+    const teenLogin = await api("login", 200, { method: "POST", data: { email: "age-screen@junior.invalid", password } }).catch(() => null);
+    assert.equal(teenLogin, null, "unverified registered teen cannot login before verification");
+    const teenai = await fixture(randomUUID(), "teenai", "athlete", db);
+    await db.prepare("INSERT INTO account_birth_dates(user_id,birth_date,source,updated_at) VALUES (?,?,?,?)").bind(teenai.id, birthday(15), "backfill", Date.now()).run();
+    await db.prepare("UPDATE account_settings SET searchable=1 WHERE user_id=?").bind(teenai.id).run();
+    const teenAge = (await api("account/age", 200, teenai.web)).value;
+    assert.equal(teenAge.category, "teen");
+    assert.equal(teenAge.birthDateSet, true);
+    const aiSettings = { goal: "fatloss", level: "beginner", inventory: ["none"], limitations: "", daysPerWeek: 3, minutes: 30, birthYear: 1950, shareProgress: false };
+    assert.equal((await api("ai/settings", 403, { ...teenai.web, method: "PUT", data: aiSettings })).value.error, "age_required");
+    assert.equal((await api("ai/program", 403, { ...teenai.web, method: "POST", data: { days: 7, goal: "fatloss" } })).value.error, "age_required");
+    const people = (await api("social/people?q=teenai", 200, stranger.web)).value.people;
+    assert.deepEqual(people, [], "minor with birth_date is hidden from social people search");
+    const unknownAge = (await api("account/age", 200, stranger.web)).value;
+    assert.equal(unknownAge.ageUnknown, true);
+    assert.equal(unknownAge.birthDateSet, false);
+    await api("account/birth-date", 200, { ...stranger.web, method: "POST", data: { birthDate: birthday(30) } });
+    assert.equal((await api("account/birth-date", 409, { ...stranger.web, method: "POST", data: { birthDate: birthday(31) } })).value.error, "correction_confirmation_required");
+    await api("account/birth-date", 200, { ...stranger.web, method: "POST", data: { birthDate: birthday(31), confirmCorrection: true } });
+    assert.ok(await db.prepare("SELECT 1 FROM account_age_changes WHERE user_id=? AND kind='correction'").bind(stranger.id).first());
+
+    const link = (await api(`${base}/link`, 200, { ...coach.web, method: "POST", data: {} })).value;
+    assert.match(link.token, /^[0-9a-f]{32}$/);
+    assert.equal((await api(`junior/invitations/link/${link.token}`, 200, guardian.web)).value.invitation.id, invite.id);
+    await api(`junior/invitations/link/${link.token}`, 404, stranger.web);
+    await api(`${base}/link`, 404, { ...guardian.web, method: "POST", data: {} });
+
+    const group = (await api("junior/groups", 201, { ...coach.web, method: "POST", data: { name: "Junior 6-8", ageBand: "6-8" } })).value;
+    await api(`junior/groups/${group.id}/members`, 201, { ...coach.web, method: "POST", data: { kind: "profile", memberId: invite.id } });
+    const wrongGroup = (await api("junior/groups", 201, { ...coach.web, method: "POST", data: { name: "Junior 9-11", ageBand: "9-11" } })).value;
+    await api(`junior/groups/${wrongGroup.id}/members`, 409, { ...coach.web, method: "POST", data: { kind: "profile", memberId: invite.id } });
+    await api(`junior/groups/${group.id}/members`, 409, { ...coach.web, method: "POST", data: { kind: "user", memberId: teenai.id } });
+
+    const program = (await api("junior/programs", 201, { ...coach.web, method: "POST", data: { title: "Play basics", profileId: invite.id, exerciseIds: ["walk-line-relay", "mirror-moves"] } })).value;
+    assert.equal(program.ageBand, "6-8");
+    assert.equal((await api("junior/programs", 400, { ...coach.web, method: "POST", data: { title: "Weight loss plan", profileId: invite.id, exerciseIds: ["walk-line-relay"] } })).value.error, "unsafe_program");
+    assert.equal((await api("junior/programs", 400, { ...coach.web, method: "POST", data: { title: "Too hard", profileId: invite.id, exerciseIds: ["teen-circuit-light"] } })).value.error, "unsafe_program");
+    const session = (await api(`junior/programs/${program.id}/session`, 200, { ...coach.web, method: "POST", data: {} })).value;
+    assert.equal(session.sessionsDone, 1);
+
+    await api(`${childPath}/observations`, 201, { ...coach.web, method: "POST", data: { kind: "coordination", note: "Good balance today" } });
+    assert.ok((await api(`${childPath}/observations`, 200, guardian.web)).value.observations.length >= 1);
+    await api(`${childPath}/achievements`, 201, { ...coach.web, method: "POST", data: { badge: "nature-guardian" } });
+    await api(`${childPath}/achievements`, 409, { ...coach.web, method: "POST", data: { badge: "nature-guardian" } });
+    const badges = (await api(`${childPath}/achievements`, 200, guardian.web)).value.achievements.map(a => a.badge);
+    assert.ok(badges.includes("first-step") && badges.includes("nature-guardian"), `badges: ${badges}`);
+    const guardianReport = (await api(`${childPath}/guardian-report`, 200, guardian.web)).value;
+    assert.equal(guardianReport.profile.nickname, child.nickname);
+    assert.ok(guardianReport.attendance.total >= 2);
+    await api(`${childPath}/guardian-report`, 404, stranger.web);
+    await api(`${childPath}/guardian-report`, 404, coach.web);
+
+    const second = (await api("junior/invitations", 201, { ...coach.web, method: "POST", data: inviteData })).value;
+    const base2 = `junior/invitations/${second.id}`;
+    await api(`${base2}/consent`, 200, { ...guardian.web, method: "POST", data: { ...consent, permissions: { profile: true, attendance: true, progress: false, "coach-notes": true, achievements: true, schedule: true } } });
+    await api(`${base2}/approve`, 200, { ...owner.web, ...approve });
+    await api(`${base2}/profile`, 201, { ...guardian.web, method: "POST", data: { nickname: "Junior Two", birthDate: birthday(8) } });
+    await api(`junior/profiles/${second.id}/coach-support`, 403, coach.web);
+    assert.equal((await api(`junior/profiles/${second.id}/coach-support`, 403, coach.web)).value.error, "permission_denied");
+    await api(base2, 200, { ...guardian.web, method: "DELETE" });
+    assert.equal(await db.prepare("SELECT count(*) n FROM junior_profiles WHERE id=?").bind(second.id).first("n"), 0);
+    assert.ok(await db.prepare("SELECT 1 FROM junior_consent_events WHERE invitation_id=? AND kind='granted'").bind(second.id).first());
+    assert.ok(await db.prepare("SELECT 1 FROM junior_consent_events WHERE invitation_id=? AND kind='revoked'").bind(second.id).first());
 
     const browserOrigin = (await runtime.ready).origin;
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium", args: ["--disable-dev-shm-usage"] });
