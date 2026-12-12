@@ -1,12 +1,25 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { pbkdf2Sync, randomUUID } from "node:crypto";
+import { createHmac, pbkdf2Sync, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { Miniflare } from "miniflare";
 
 const root = new URL("../", import.meta.url);
 const local = name => fileURLToPath(new URL(name, root));
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function b32decode(s) {
+  let bits = 0, val = 0; const out = [];
+  for (const ch of s.toUpperCase().replace(/=+$/, "")) { val = (val << 5) | B32.indexOf(ch); bits += 5; if (bits >= 8) { out.push((val >> (bits - 8)) & 255); bits -= 8; } }
+  return Buffer.from(out);
+}
+function totpCode(secret, offset = 0) {
+  const step = Math.floor(Date.now() / 30000) + offset;
+  const buf = Buffer.alloc(8); buf.writeBigUInt64BE(BigInt(step));
+  const mac = createHmac("sha1", b32decode(secret)).update(buf).digest();
+  const off = mac[19] & 15;
+  return String((mac.readUInt32BE(off) & 0x7fffffff) % 1000000).padStart(6, "0");
+}
 
 test("ADMIN CENTER roles, unlock, user control, moderation, modules, settings, backups and audit", async () => {
   const origin = "https://iron-force-admin.invalid";
@@ -24,6 +37,7 @@ test("ADMIN CENTER roles, unlock, user control, moderation, modules, settings, b
     bindings: {
       IRON_REQUIRE_VERIFIED_EMAIL: "1", IRON_AGE_POLICY: "1", IRON_JUNIOR: "1",
       IRON_PUBLIC_ORIGIN: origin, IRON_ADMIN_USER_ID: ownerId, IRON_ADMIN_TOTP_SECRET: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      IRON_TOTP_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString("base64"),
     },
     serviceBindings: { IRON_MAIL: () => new Response(null, { status: 204 }) },
   });
@@ -66,9 +80,10 @@ print(json.dumps(statements))
     await db.batch(sql.map(statement => db.prepare(statement)));
     await api("ready", 200);
 
-    const [owner, mod, target, plain] = await Promise.all([
+    const [owner, mod, target, plain, fresh] = await Promise.all([
       fixture(ownerId, "owner", "athlete", db), fixture(randomUUID(), "mod", "athlete", db),
       fixture(randomUUID(), "target", "athlete", db), fixture(randomUUID(), "plain", "athlete", db),
+      fixture(randomUUID(), "fresh", "athlete", db),
     ]);
 
     // Non-admins see nothing; owner is locked until password confirmation.
@@ -77,9 +92,15 @@ print(json.dumps(statements))
     const access = await api(`${cab}/access`, 200, owner.web);
     assert.equal(access.value.role, "owner");
     assert.equal(access.value.unlocked, false);
+    assert.equal(access.value.totpRequired, true);
     await api(`${cab}/dashboard`, 401, owner.web);
     await api(`${cab}/unlock-password`, 401, { ...owner.web, method: "POST", data: { password: "wrong-password" } });
-    await api(`${cab}/unlock-password`, 200, { ...owner.web, method: "POST", data: { password } });
+    // Owner cabinet unlock now requires password + TOTP code.
+    assert.equal((await api(`${cab}/unlock-password`, 401, { ...owner.web, method: "POST", data: { password } })).value.error, "totp");
+    await api(`${cab}/unlock-password`, 200, { ...owner.web, method: "POST", data: { password, code: totpCode("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA") } });
+    // Cabinet session must never satisfy the legacy TOTP-backed owner endpoints.
+    const legacy = await api("admin/status", 200, owner.web);
+    assert.equal(legacy.value.unlocked, false);
     const dash = await api(`${cab}/dashboard`, 200, owner.web);
     assert.ok(dash.value.counts.accounts >= 4);
     assert.equal(dash.value.productionVersion, null);
@@ -96,6 +117,8 @@ print(json.dumps(statements))
     // Moderator: read + moderation decide, but no user writes/grants/backups.
     const modAccess = await api(`${cab}/access`, 200, mod.web);
     assert.equal(modAccess.value.role, "moderator");
+    assert.ok(modAccess.value.permissions.includes("moderation.edit"));
+    assert.ok(!modAccess.value.permissions.includes("users.edit"));
     await api(`${cab}/unlock-password`, 200, { ...mod.web, method: "POST", data: { password } });
     await api(`${cab}/dashboard`, 200, mod.web);
     assert.equal((await api(`${cab}/users/${target.id}/suspend`, 403, { ...mod.web, method: "POST", data: { reason: "test" } })).value.error, "role");
@@ -172,6 +195,76 @@ print(json.dumps(statements))
     assert.ok(backups.value.backups.some(b => b.sha256 === sha));
     const audit = await api(`${cab}/audit?q=suspend_account`, 200, owner.web);
     assert.ok(audit.value.audit.length >= 1 && audit.value.audit.every(a => a.action === "suspend_account"));
+
+    // Granular permissions via /admins: explicit list is authoritative, owner-only management.
+    const candidates = await api(`${cab}/admins/candidates?q=pla`, 200, owner.web);
+    assert.ok(candidates.value.candidates.some(c => c.id === plain.id && !c.hasGrant));
+    const created = await api(`${cab}/admins`, 201, { ...owner.web, method: "POST", data: { userId: plain.id, role: "support", permissions: ["dashboard.view", "support.view", "support.edit"], reason: "support rotation" } });
+    assert.deepEqual(created.value.permissions, ["dashboard.view", "support.view", "support.edit"]);
+    assert.equal((await api(`${cab}/admins`, 409, { ...owner.web, method: "POST", data: { userId: plain.id, role: "admin" } })).value.error, "grant_exists");
+    assert.equal((await api(`${cab}/admins`, 403, { ...owner.web, method: "POST", data: { userId: ownerId, role: "admin" } })).value.error, "account_protected");
+    const admins = await api(`${cab}/admins`, 200, owner.web);
+    assert.equal(admins.value.owner.isOwner, true);
+    assert.ok(admins.value.admins.some(a => a.userId === plain.id && !a.suspended));
+    assert.ok(admins.value.permissionKeys.includes("grants.view"));
+
+    const plainAccess = await api(`${cab}/access`, 200, plain.web);
+    assert.equal(plainAccess.value.role, "support");
+    assert.equal(plainAccess.value.totpRequired, false);
+    await api(`${cab}/unlock-password`, 200, { ...plain.web, method: "POST", data: { password } });
+    await api(`${cab}/dashboard`, 200, plain.web);
+    await api(`${cab}/support`, 200, plain.web);
+    assert.equal((await api(`${cab}/users`, 403, plain.web)).value.error, "role");
+    assert.equal((await api(`${cab}/users/${target.id}/suspend`, 403, { ...plain.web, method: "POST", data: { reason: "test" } })).value.error, "role");
+    assert.equal((await api(`${cab}/admins`, 403, plain.web)).value.error, "role");
+    // Delegated admin cannot elevate own rights or grant admins.
+    assert.equal((await api(`${cab}/admins/${plain.id}`, 403, { ...plain.web, method: "PUT", data: { permissions: ["users.edit"] } })).value.error, "role");
+    assert.equal((await api(`${cab}/admins/${plain.id}`, 403, { ...plain.web, method: "PUT", data: { suspended: true } })).value.error, "role");
+    assert.equal((await api(`${cab}/admins/${ownerId}`, 403, { ...owner.web, method: "PUT", data: { suspended: true } })).value.error, "account_protected");
+    const profile = await api(`${cab}/profile`, 200, plain.web);
+    assert.equal(profile.value.email, plain.email);
+    assert.equal(profile.value.totp.enrolled, false);
+
+    // Per-admin TOTP enrollment (delegated): secret shown once, encrypted at rest.
+    const enroll = await api(`${cab}/totp/enroll/start`, 201, { ...plain.web, method: "POST", data: {} });
+    assert.match(enroll.value.secret, /^[A-Z2-7]+$/);
+    assert.ok(enroll.value.otpauthUrl.includes(enroll.value.secret));
+    const stored = await db.prepare("SELECT secret_enc FROM admin_totp_secrets WHERE user_id=?").bind(plain.id).first();
+    assert.ok(stored.secret_enc && !stored.secret_enc.includes(enroll.value.secret));
+    assert.equal((await api(`${cab}/totp/enroll/confirm`, 401, { ...plain.web, method: "POST", data: { code: "000000" } })).value.error, "totp");
+    await api(`${cab}/totp/enroll/confirm`, 200, { ...plain.web, method: "POST", data: { code: totpCode(enroll.value.secret) } });
+    const plain2 = await api("login", 200, { method: "POST", data: { email: plain.email, password } });
+    assert.equal((await api(`${cab}/unlock-password`, 401, { ...plain2, method: "POST", data: { password } })).value.error, "totp");
+    await api(`${cab}/unlock-password`, 200, { ...plain2, method: "POST", data: { password, code: totpCode(enroll.value.secret, 1) } });
+    const plainProfile = await api(`${cab}/profile`, 200, plain2);
+    assert.equal(plainProfile.value.totp.confirmed, true);
+
+    // Temporary suspension of admin access (not revocation), then restore and revoke.
+    await api(`${cab}/admins/${plain.id}`, 200, { ...owner.web, method: "PUT", data: { suspended: true, reason: "leave" } });
+    assert.equal((await api(`${cab}/access`, 404, plain2)).value.error, "missing");
+    await api(`${cab}/admins/${plain.id}`, 200, { ...owner.web, method: "PUT", data: { suspended: false, reason: "returned" } });
+    assert.equal((await api(`${cab}/access`, 200, plain2)).value.role, "support");
+    await api(`${cab}/admins/${plain.id}`, 200, { ...owner.web, method: "DELETE", data: { reason: "rotation ended" } });
+    assert.equal((await api(`${cab}/access`, 404, plain2)).value.error, "missing");
+
+    // Must-change-password gate for a newly appointed administrator (new OWNER flow).
+    await db.prepare("UPDATE account_settings SET must_change_password=1 WHERE user_id=?").bind(fresh.id).run();
+    await api(`${cab}/admins`, 201, { ...owner.web, method: "POST", data: { userId: fresh.id, role: "observer", permissions: ["dashboard.view"], reason: "observer" } });
+    const freshAccess = await api(`${cab}/access`, 200, fresh.web);
+    assert.equal(freshAccess.value.mustChangePassword, true);
+    assert.equal(freshAccess.value.unlocked, false);
+    assert.equal((await api(`${cab}/dashboard`, 403, fresh.web)).value.error, "password_change_required");
+    assert.equal((await api(`${cab}/unlock-password`, 403, { ...fresh.web, method: "POST", data: { password } })).value.error, "password_change_required");
+    assert.equal((await api(`${cab}/change-password`, 401, { ...fresh.web, method: "POST", data: { currentPassword: "nope-nope", newPassword: "fresh-new-password" } })).value.error, "credentials");
+    const changed = await api(`${cab}/change-password`, 200, { ...fresh.web, method: "POST", data: { currentPassword: password, newPassword: "fresh-new-password" } });
+    assert.equal(changed.value.mustChangePassword, false);
+    assert.equal((await api("login", 401, { method: "POST", data: { email: fresh.email, password } })).value.error, "credentials");
+    const fresh2 = await api("login", 200, { method: "POST", data: { email: fresh.email, password: "fresh-new-password" } });
+    await api(`${cab}/unlock-password`, 200, { ...fresh2, method: "POST", data: { password: "fresh-new-password" } });
+    await api(`${cab}/dashboard`, 200, fresh2);
+    const myAudit = await api(`${cab}/audit?actor=me`, 200, fresh2);
+    assert.ok(myAudit.value.audit.length >= 1 && myAudit.value.audit.every(a => a.actorId === fresh.id));
+    await api(`${cab}/admins/${fresh.id}`, 200, { ...owner.web, method: "DELETE", data: { reason: "test cleanup" } });
 
     // Revoking the grant removes cabinet access immediately.
     await api(`${cab}/grants/${mod.id}`, 200, { ...owner.web, method: "DELETE", data: { reason: "rotation ended" } });

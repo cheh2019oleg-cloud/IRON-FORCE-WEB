@@ -715,16 +715,17 @@ async function diary({ db, account, path, method, read }, url) {
     if (method === "GET" && !id) {
       const [allowed, data] = await db.batch([
         db.prepare("SELECT 1 FROM workouts WHERE id=? AND user_id=?").bind(workout, user),
-        db.prepare(`SELECT s.id,s.exercise_id,s.reps,s.weight_grams FROM workout_sets s JOIN workouts w ON w.id=s.workout_id
+        db.prepare(`SELECT s.id,s.exercise_id,s.reps,s.weight_grams,s.duration_sec FROM workout_sets s JOIN workouts w ON w.id=s.workout_id
           WHERE w.user_id=? AND w.id=? ORDER BY s.created_at,s.id`).bind(user, workout)
       ]);
       return allowed.results.length ? json({ sets: data.results }) : fail("missing", 404);
     }
     if (method === "POST" && !id) {
       const input = await read(), exercise = text(input.exerciseId);
-      if (!ids.has(exercise) || !whole(input.reps, 1, 200) || !whole(input.weightGrams, 0, 1e6)) return fail("invalid", 400);
-      const result = await db.prepare(`INSERT INTO workout_sets SELECT ?,w.id,?,?,?,? FROM workouts w WHERE w.id=? AND w.user_id=?
-        AND (SELECT COUNT(*) FROM workout_sets WHERE workout_id=w.id)<150`).bind(crypto.randomUUID(), exercise, input.reps, input.weightGrams, Date.now(), workout, user).run();
+      const timed = input.durationSec !== undefined && input.durationSec !== null;
+      if (!ids.has(exercise) || !whole(input.weightGrams, 0, 1e6) || (timed ? !whole(input.durationSec, 1, 3600) || (input.reps !== undefined && input.reps !== null && input.reps !== 0) : !whole(input.reps, 1, 200))) return fail("invalid", 400);
+      const result = await db.prepare(`INSERT INTO workout_sets(id,workout_id,exercise_id,reps,weight_grams,created_at,duration_sec) SELECT ?,w.id,?,?,?,? ,? FROM workouts w WHERE w.id=? AND w.user_id=?
+        AND (SELECT COUNT(*) FROM workout_sets WHERE workout_id=w.id)<150`).bind(crypto.randomUUID(), exercise, timed ? 0 : input.reps, input.weightGrams, Date.now(), timed ? input.durationSec : 0, workout, user).run();
       if (result.meta.changes) return json({ ok: true }, 201);
       return await db.prepare("SELECT 1 FROM workouts WHERE id=? AND user_id=?").bind(workout, user).first() ? fail("limit", 409) : fail("missing", 404);
     }
@@ -734,7 +735,7 @@ async function diary({ db, account, path, method, read }, url) {
     }
   }
   if (path === "/api/v1/training/records" && method === "GET") {
-    const { results } = await db.prepare(`SELECT s.exercise_id,MAX(s.weight_grams) max_weight_grams,MAX(s.reps) max_reps,COUNT(*) recorded_sets
+    const { results } = await db.prepare(`SELECT s.exercise_id,MAX(s.weight_grams) max_weight_grams,MAX(s.reps) max_reps,MAX(s.duration_sec) max_duration_sec,COUNT(*) recorded_sets
       FROM workout_sets s JOIN workouts w ON w.id=s.workout_id WHERE w.user_id=? GROUP BY s.exercise_id ORDER BY s.exercise_id`).bind(user).all();
     return json({ records: results });
   }
@@ -1255,7 +1256,7 @@ async function exportAccount(db, account) {
   const selections = [
     ["profile", "SELECT email_verified_at,searchable FROM account_settings WHERE user_id=?"],
     ["workouts", "SELECT id,title,minutes,completed_on,created_at,source_id FROM workouts WHERE user_id=?"],
-    ["workoutSets", "SELECT s.id,s.workout_id,s.exercise_id,s.reps,s.weight_grams,s.created_at FROM workout_sets s JOIN workouts w ON w.id=s.workout_id WHERE w.user_id=?"],
+    ["workoutSets", "SELECT s.id,s.workout_id,s.exercise_id,s.reps,s.weight_grams,s.duration_sec,s.created_at FROM workout_sets s JOIN workouts w ON w.id=s.workout_id WHERE w.user_id=?"],
     ["nutrition", "SELECT id,day,title,kcal,protein_g,carbs_g,fat_g,created_at FROM nutrition_entries WHERE user_id=?"],
     ["plans", "SELECT id,title,items,created_at FROM training_plans WHERE owner_id=?"],
     ["assignments", "SELECT id,room_id,coach_id,athlete_id,title,items,created_at FROM plan_assignments WHERE athlete_id=? OR coach_id=?"],
@@ -2313,14 +2314,15 @@ function resource(operation, input, account) {
     const [workout, setId, extra] = id.split(":");
     if (!uuid(workout) || !uuid(setId) || extra !== void 0) return null;
     const exercise = text(fields.exerciseId);
-    if (upsert && (fields.workoutId !== workout || !exercises.some((item) => item.id === exercise) || !whole(fields.reps, 1, 200) || !whole(fields.weightGrams, 0, 1e6))) return null;
+    const durationSec = fields.durationSec === undefined || fields.durationSec === null ? 0 : fields.durationSec;
+    if (upsert && (fields.workoutId !== workout || !exercises.some((item) => item.id === exercise) || !whole(fields.weightGrams, 0, 1e6) || !whole(durationSec, 0, 3600) || (durationSec > 0 ? fields.reps !== 0 && fields.reps !== undefined && fields.reps !== null : !whole(fields.reps, 1, 200)))) return null;
     return {
       entity,
       table: "workout_sets",
       idColumns: ["id", "workout_id"],
       keys: [setId, workout],
       parentWorkout: workout,
-      values: upsert ? { exercise_id: exercise, reps: fields.reps, weight_grams: fields.weightGrams } : void 0,
+      values: upsert ? { exercise_id: exercise, reps: durationSec > 0 ? 0 : fields.reps, weight_grams: fields.weightGrams, duration_sec: durationSec } : void 0,
       createOnly: { created_at: Date.now() },
       ...upsert ? { capacity: { key: setId } } : {}
     };
@@ -2783,7 +2785,7 @@ async function webLogin(db, account, authorizedHash, tokenHash, url, status) {
   return json2({ account: account }, status, { "Set-Cookie": sessionCookie(newToken, maxAge, url) });
 }
 var worker_default = {
-  async fetch(request, { ASSETS, DB, IRON_ADMIN_USER_ID, IRON_ADMIN_TOTP_SECRET, IRON_AI_LOCAL_KEY, IRON_MODEL, AI, IRON_AI_DAILY_LIMIT, IRON_AI_MODELS, IRON_REQUIRE_VERIFIED_EMAIL, IRON_MAIL_API_KEY, IRON_MAIL_FROM, IRON_PUBLIC_ORIGIN, IRON_MAIL, IRON_GOOGLE, GOOGLE_WEB_CLIENT_ID, IRON_GEMINI, IRON_AI_GEMINI_TRIAL, IRON_AI_GEMINI_DAILY_LIMIT, IRON_AGE_POLICY, IRON_TEEN_AGE_RULES, IRON_JUNIOR }, execution) {
+  async fetch(request, { ASSETS, DB, IRON_ADMIN_USER_ID, IRON_ADMIN_TOTP_SECRET, IRON_TOTP_ENCRYPTION_KEY, IRON_AI_LOCAL_KEY, IRON_MODEL, AI, IRON_AI_DAILY_LIMIT, IRON_AI_MODELS, IRON_REQUIRE_VERIFIED_EMAIL, IRON_MAIL_API_KEY, IRON_MAIL_FROM, IRON_PUBLIC_ORIGIN, IRON_MAIL, IRON_GOOGLE, GOOGLE_WEB_CLIENT_ID, IRON_GEMINI, IRON_AI_GEMINI_TRIAL, IRON_AI_GEMINI_DAILY_LIMIT, IRON_AGE_POLICY, IRON_TEEN_AGE_RULES, IRON_JUNIOR }, execution) {
     try {
       const url = new URL(request.url);
       const path = url.pathname;
@@ -3045,7 +3047,7 @@ var worker_default = {
         if (aiMap.cloud_enabled === "0") effectiveCloudAI = null;
         if (aiMap.daily_limit !== undefined && /^\d+$/.test(aiMap.daily_limit)) effectiveAiLimit = aiMap.daily_limit;
         const setMap = Object.fromEntries((settingsRows.results ?? []).map((x) => [x.key, x.value]));
-        const isAdminish = !!account && ((IRON_ADMIN_USER_ID && account.id === IRON_ADMIN_USER_ID.trim()) || !!(await DB.prepare("SELECT 1 FROM admin_grants WHERE user_id=? AND revoked_at IS NULL").bind(account.id).first().catch(() => null)));
+        const isAdminish = !!account && ((IRON_ADMIN_USER_ID && account.id === IRON_ADMIN_USER_ID.trim()) || !!(await DB.prepare("SELECT 1 FROM admin_grants WHERE user_id=? AND revoked_at IS NULL AND suspended_at IS NULL").bind(account.id).first().catch(() => DB.prepare("SELECT 1 FROM admin_grants WHERE user_id=? AND revoked_at IS NULL").bind(account.id).first().catch(() => null))));
         if (!isAdminish && path.startsWith("/api/v1/") && !path.startsWith("/api/v1/admin/") && !["/api/v1/health", "/api/v1/ready"].includes(path)) {
           if (setMap.maintenance_global === "1") return fail2("maintenance", 503);
           const modulePrefixes = { social: "/api/v1/social/", arena: "/api/v1/arena/", eco: "/api/v1/eco/", coach: "/api/v1/coach/", room: "/api/v1/room-center/", junior: "/api/v1/junior/", ai: "/api/v1/ai/" };
@@ -3055,7 +3057,7 @@ var worker_default = {
           }
         }
       } catch {}
-      const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: effectiveCloudAI, cloudAIDailyLimit: effectiveAiLimit, aiModels: IRON_AI_MODELS, geminiTrial: !requireAge && IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT, mail };
+      const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, totpEncryptionKey: IRON_TOTP_ENCRYPTION_KEY, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: effectiveCloudAI, cloudAIDailyLimit: effectiveAiLimit, aiModels: IRON_AI_MODELS, geminiTrial: !requireAge && IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT, mail };
       const juniorResponse = await juniorRoute(context, { enabled: juniorEnabled, required: requireAge });
       if (juniorResponse) return juniorResponse;
       const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await willCabinet(context, url) ?? await level(context) ?? await training(context) ?? await ironAi(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await socialRoute(context, url) ?? await arenaRoute(context, url) ?? await ecoRoute(context, url) ?? await roomCenterRoute(context, url) ?? await coachRoute(context, url) ?? await community(context, url) ?? await adminCenterRoute(context, url) ?? await admin(context);
@@ -3094,7 +3096,20 @@ var worker_default = {
         } catch {
           created = null;
         }
-        if (created) return json2({ workout: created }, 201);
+        if (created) {
+          if (sourceId && rpe !== null) {
+            const prog = await DB.prepare("SELECT plan_json FROM ai_programs WHERE id=? AND user_id=? AND status='active'").bind(sourceId, account.id).first().catch(() => null);
+            if (prog) {
+              try {
+                const plan = JSON.parse(prog.plan_json);
+                const action = rpe >= 8 ? "deload_next" : rpe <= 4 ? "progress_next" : "hold";
+                plan.adjustments = [...(plan.adjustments ?? []), { date: day2, exertion: rpe, fatigue: 0, action }];
+                await DB.prepare("UPDATE ai_programs SET plan_json=? WHERE id=? AND user_id=?").bind(JSON.stringify(plan), sourceId, account.id).run();
+              } catch {}
+            }
+          }
+          return json2({ workout: created }, 201);
+        }
         const existing = await DB.prepare("SELECT id,title,minutes,completed_on,rpe,notes FROM workouts WHERE id=? AND user_id=?").bind(wantedId, account.id).first();
         if (existing) return json2({ workout: existing });
         if (sourceId) {

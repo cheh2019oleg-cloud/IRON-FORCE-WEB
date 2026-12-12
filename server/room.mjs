@@ -158,6 +158,36 @@ function validPhoto(value) {
   return value === null || value === undefined || value === "" ? null
     : (typeof value === "string" && value.length <= 262144 && photoPattern.test(value) ? value : undefined);
 }
+const youtubeIdPattern = /^[A-Za-z0-9_-]{11}$/;
+function parseYouTubeId(value) {
+  const raw = text(value);
+  if (!raw || raw.length > 500) return null;
+  if (youtubeIdPattern.test(raw)) return raw;
+  let parsed;
+  try { parsed = new URL(raw); } catch { return null; }
+  if (!["http:", "https:"].includes(parsed.protocol)) return null;
+  const host = parsed.hostname.toLowerCase();
+  const parts = parsed.pathname.split("/").filter(Boolean);
+  let candidate = null;
+  if (host === "youtu.be" || host === "www.youtu.be") candidate = parts[0] ?? null;
+  else if (["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "www.youtube-nocookie.com", "youtube-nocookie.com"].includes(host)) {
+    if (parts[0] === "watch") candidate = parsed.searchParams.get("v");
+    else if (["shorts", "embed", "live", "v"].includes(parts[0])) candidate = parts[1] ?? null;
+  }
+  return candidate && youtubeIdPattern.test(candidate) ? candidate : null;
+}
+function parseRoomVideo(input, existing) {
+  const merged = { ...existing, ...input };
+  const youtubeId = parseYouTubeId(merged.youtubeUrl ?? merged.youtubeId);
+  const title = text(merged.title);
+  const description = text(merged.description);
+  const category = text(merged.category);
+  const durationSec = merged.durationSec === undefined || merged.durationSec === null || merged.durationSec === "" ? null : merged.durationSec;
+  if (!youtubeId || !title || title.length > 200 || description.length > 2000 || category.length > 60) return null;
+  if (durationSec !== null && !whole(durationSec, 0, 86400)) return null;
+  if (merged.pinned !== undefined && typeof merged.pinned !== "boolean") return null;
+  return { youtubeId, title, description, category, durationSec, pinned: merged.pinned === true ? 1 : 0 };
+}
 
 export async function roomCenterRoute(context, url) {
   const { db, account, path, method, read } = context;
@@ -709,6 +739,58 @@ export async function roomCenterRoute(context, url) {
     const input = await read();
     await db.prepare("UPDATE room_materials SET archived_at=?,updated_at=? WHERE id=?").bind(input.archived === false ? null : Date.now(), Date.now(), mat.id).run();
     await audit(db, roomId, me, input.archived === false ? "material_restored" : "material_archived", mat.author_id, mat.title);
+    return json({ ok: true });
+  }
+
+  // ---------- Video room (YouTube Unlisted metadata only) ----------
+  // Access originates from loadAccess above: the room owner and current
+  // room_members only. Removed/blocked athletes lose their room_members row,
+  // so video access is revoked immediately; non-members receive 404 and
+  // never learn video ids, titles or descriptions of another team.
+  const canPublishVideo = () => access.role === "owner" || access.role === "coach";
+  if (tail === "videos" && method === "GET") {
+    const category = text(url.searchParams.get("category")).slice(0, 60);
+    const q = text(url.searchParams.get("q")).slice(0, 80);
+    const { results } = await db.prepare(`SELECT v.id,v.coach_id coachId,u.name coachName,v.youtube_id youtubeId,v.title,v.description,v.category,
+      v.duration_sec durationSec,v.pinned,v.created_at createdAt,v.updated_at updatedAt
+      FROM room_videos v JOIN users u ON u.id=v.coach_id WHERE v.room_id=?
+      AND (?='' OR v.category=?) AND (?='' OR instr(lower(v.title),lower(?))>0 OR instr(lower(v.description),lower(?))>0)
+      ORDER BY v.pinned DESC,v.created_at DESC LIMIT 100`).bind(roomId, category, category, q, q, q).all();
+    return json({ videos: results });
+  }
+  if (tail === "videos" && method === "POST") {
+    if (!canPublishVideo()) return fail("role", 403);
+    if (archived) return fail("archived", 403);
+    if (!await limited(db, me, "create", 30)) return fail("rate", 429);
+    const parsed = parseRoomVideo(await read(), {});
+    if (!parsed) return fail("invalid", 400);
+    const id = crypto.randomUUID(), now = Date.now();
+    await db.prepare("INSERT INTO room_videos (id,room_id,coach_id,youtube_id,title,description,category,duration_sec,pinned,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .bind(id, roomId, me, parsed.youtubeId, parsed.title, parsed.description, parsed.category, parsed.durationSec, parsed.pinned, now, now).run();
+    await audit(db, roomId, me, "video_created", null, parsed.title);
+    await notifyMembers(db, roomId, me, "room_video", id);
+    return json({ videoId: id, youtubeId: parsed.youtubeId }, 201);
+  }
+  const videoMatch = tail?.match(/^videos\/([0-9a-f-]{36})$/);
+  if (videoMatch && method === "PUT") {
+    if (!canPublishVideo()) return fail("role", 403);
+    if (!await limited(db, me, "write", 60)) return fail("rate", 429);
+    const vid = await db.prepare("SELECT * FROM room_videos WHERE id=? AND room_id=?").bind(videoMatch[1], roomId).first();
+    if (!vid) return fail("missing", 404);
+    const input = await read();
+    const parsed = parseRoomVideo(input, { youtubeId: vid.youtube_id, title: vid.title, description: vid.description, category: vid.category, durationSec: vid.duration_sec, pinned: vid.pinned === 1 });
+    if (!parsed) return fail("invalid", 400);
+    await db.prepare("UPDATE room_videos SET youtube_id=?,title=?,description=?,category=?,duration_sec=?,pinned=?,updated_at=? WHERE id=?")
+      .bind(parsed.youtubeId, parsed.title, parsed.description, parsed.category, parsed.durationSec, parsed.pinned, Date.now(), vid.id).run();
+    await audit(db, roomId, me, "video_updated", vid.coach_id, parsed.title);
+    return json({ ok: true });
+  }
+  if (videoMatch && method === "DELETE") {
+    if (!canPublishVideo()) return fail("role", 403);
+    const vid = await db.prepare("SELECT * FROM room_videos WHERE id=? AND room_id=?").bind(videoMatch[1], roomId).first();
+    if (!vid) return fail("missing", 404);
+    await db.prepare("DELETE FROM room_videos WHERE id=?").bind(vid.id).run();
+    await audit(db, roomId, me, "video_deleted", vid.coach_id, vid.title);
     return json({ ok: true });
   }
 

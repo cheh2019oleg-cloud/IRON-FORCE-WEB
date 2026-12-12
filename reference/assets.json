@@ -1,9 +1,9 @@
 {
   "origin": "https://iron-force-staging-20261205-sprint.cheh2021-oleg.workers.dev",
   "files": {
-    "assets/admin-cabinet.js": "9e9a7907d4f79b2c991b4e63411ec019643104b2808e9891aa222b717bf916ec",
+    "assets/admin-cabinet.js": "9e6cfa0f8b8a28ad329e65252e1493421cab5a5e9a53a34343da826369e7fbb9",
     "assets/arena-cabinet.js": "200e182a32aca245405804bbc05324d64c7747698910ae5ba76296c8c36f7047",
-    "assets/athlete-cabinet.js": "659bd34422a741c0579ee116dc58ddd473ceca2323b6d666af371eed2ecff885",
+    "assets/athlete-cabinet.js": "4364f309f839b36567af360fc172104e2f217d02d4f7a8e3ad7c66e32c689b75",
     "assets/barlow-condensed-latin-600-normal-BFJEwTuo.woff": "02e9d2ca2e9af5d8dbdfd30c4a5aa59632205901e9045140b559a44d361d8a46",
     "assets/barlow-condensed-latin-600-normal-DepVgxBB.woff2": "215a93c696f442034a46fbb382958f753fda60e30490683aeea6b235fcbb2b66",
     "assets/barlow-condensed-latin-700-italic-B90Hg2GM.woff": "9a2aa1261004d9488f69297c02ceeff66ef61c4b403906d70d94571579ab64dc",
@@ -29,7 +29,7 @@
     "assets/google-sign-in.js": "557c7fbd306524074a03064e902820699afce644ec560b97d6748780412828de",
     "assets/habit-name.js": "d13e3c7a59c9933b6f1b90da34d2f1763d5c79fbb465ebca7d8b25c0e3664e5d",
     "assets/hero.js": "f7a3aae2d7ac7b49a62aec033b5536744c0a45bdb0ba4287a67ca955e5efa596",
-    "assets/index-7jzhDusm.css": "d562c31c5418e5f100d93e14e00c69fd81979d3f47e7d5ec0997ed020a4f4f3e",
+    "assets/index-7jzhDusm.css": "ed0d2ab5d983c7d75b465adda1afc1d1d3760e90ddbab2dfdaba88db7d80e78d",
     "assets/index-pylL1wjB.js": "2a1e541e152cc4f855a34a84fc5b228b9fe99b0ed05614c39f288bde0943deb6",
     "assets/information-page.js": "78bd1b941ef8ccd09c25297f7bda7bd7b4d8bc29e004b3f6507e002a2a3a8ab3",
     "assets/iron-ai.js": "a5141c99abd6d677fe2eb193eb9f63664f4296a58757f250a78e9566c1875f9b",
@@ -77,9 +77,9 @@
     "assets/manrope-vietnamese-700-normal-pt65Fn2Z.woff": "19bc9ab84376bb2f88eb858d4293c75dad965c70df7755d0a7f03d10080174b2",
     "assets/manrope-vietnamese-800-normal-ClPWri-A.woff2": "00842d448a57e2d1f513265e2b51248e4e91665b4d010a9c5ba9e72d45d1943f",
     "assets/manrope-vietnamese-800-normal-bvg7iBCV.woff": "fd1d4d56aa1628213705cb4506ec8b9dfc9f68f3a9ec1fb136fdfaf651f4891e",
-    "assets/module-pages.js": "2550fbba3303f019f962c46428b4bd53c176a324217001b6c727ed2b8bccd3f0",
+    "assets/module-pages.js": "732f0b26f1495951c130acdd51dd705e9742be48a03898fdf0b3e854df5b241c",
     "assets/qr.js": "53a9c9c95a0364cb21f15c8b105cdca9f8b145f8dd97274935c1d7d9f62a0c7f",
-    "assets/room-cabinet.js": "2cb9677df2778a310ba3320c7301d224f64230603407ed5f658457ef41d9e3e8",
+    "assets/room-cabinet.js": "ab661199d062b7b0976f0e830d22913bf4f2ec420e152e24f6576903a80433bc",
     "assets/social-cabinet.js": "c68ef0782280bf3fb80cb5c132a16329f26d04e7efd2300d8db1963c6630b575",
     "assets/will-cabinet.js": "725598156aee156b333eae6b740c902e6e09dbd43d59708690ec44832dae4a27",
     "assets/zero-catalog.js": "7fca294812fb75ba3abe742ed42832d82c9bb59d9a83ae74c298c3bf5c048536",
@@ -101,7 +101,7 @@
     "manifest.webmanifest": "e1f8ad494e2aa34c0aa4ceca5e575f88c9e1bb468ca06042d2e52ad2c3cafdb7",
     "mark.svg": "8628f8ac66fe0d5929303eaebfc48b2824bf942c98f502f0285f18fb3fb1495c",
     "robots.txt": "c3d7261dac0d8aeecf6e107adc1190cc958698029a899d33252b011ae0d9fa38",
-    "service-worker.js": "65c0ca0096382c5fcca3612900800e82b49b251d6a1013c5ed489631f329d033",
+    "service-worker.js": "7b09705d6d901220da09ef528e7ea3e9cc2b0ee245c736c3f5e01200890dbc4f",
     "sitemap.xml": "9cbe1f4e1c956dd5e6cd351b74153f0122d8eb4006dd990b04dc678076f2afba"
   },
   "unavailable": {
