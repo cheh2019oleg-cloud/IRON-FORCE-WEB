@@ -167,8 +167,14 @@ function ageBand(age) {
 }
 
 async function moderator({ db, account, adminUserId, tokenHash }, now) {
-  if (!tokenHash || account.id !== adminUserId?.trim()) return false;
-  return !!await db.prepare("SELECT 1 FROM admin_sessions WHERE session_hash=? AND expires_at>?").bind(tokenHash, now).first();
+  if (!account || !tokenHash) return false;
+  const isOwner = !!adminUserId && account.id === adminUserId.trim();
+  if (!isOwner) {
+    const grant = await db.prepare("SELECT role FROM admin_grants WHERE user_id=? AND revoked_at IS NULL").bind(account.id).first().catch(() => null);
+    if (!grant || !["admin", "junior_operator"].includes(grant.role)) return false;
+  }
+  const row = await db.prepare("SELECT 1 FROM admin_sessions WHERE session_hash=? AND expires_at>?").bind(tokenHash, now).first();
+  return !!row;
 }
 
 export async function juniorRoute(context, { enabled, required }) {
