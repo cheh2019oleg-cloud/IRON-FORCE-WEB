@@ -286,3 +286,10 @@
 .coach-report-body{white-space:pre-wrap;word-break:break-word;background:var(--secondary);border-radius:var(--radius);padding:1rem;overflow:auto}
 .coach-detail pre{white-space:pre-wrap;word-break:break-word;overflow:auto}
 @media (max-width:640px){.coach-grid{grid-template-columns:1fr}.coach-tabs .button{flex:1 1 46%}.coach-row{flex-direction:column;align-items:stretch}}
+.room-cover{width:100%;max-height:220px;object-fit:cover;border-radius:var(--radius);margin:.5rem 0}
+.room-logo{width:64px;height:64px;object-fit:cover;border-radius:var(--radius)}
+.room-photo{max-width:100%;border-radius:var(--radius)}
+.room-qr{width:180px;height:180px;background:#fff;border-radius:var(--radius)}
+.room-selected{outline:2px solid var(--ring,currentColor)}
+.room-presentation{display:grid;gap:.5rem}
+@media (max-width:640px){.room-qr{width:150px;height:150px}}
