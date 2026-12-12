@@ -36,7 +36,7 @@ await writeFile(new URL("_headers", target), [
   "  X-Robots-Tag: noindex, nofollow",
   "",
 ].join("\n"));
-const pages = ["/", "/privacy", "/terms", "/help", "/community-rules"];
+const pages = ["/", "/privacy", "/terms", "/help", "/community-rules", "/delete-account"];
 await writeFile(new URL("sitemap.xml", target), [
   '<?xml version="1.0" encoding="UTF-8"?>',
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',

@@ -67,10 +67,11 @@ async function mobileRefresh(db, input) {
     db.prepare("UPDATE mobile_sessions SET revoked_at=? WHERE revoked_at IS NULL AND id=(SELECT session_id FROM mobile_used_refresh WHERE hash=?)").bind(now, hash),
     db.prepare(`INSERT INTO mobile_used_refresh SELECT refresh_hash,id FROM mobile_sessions WHERE refresh_hash=? AND ${active}`).bind(hash, now),
     db.prepare(`UPDATE mobile_sessions SET access_hash=?,refresh_hash=?,access_expires_at=MIN(?,expires_at),last_used_at=?
-      WHERE refresh_hash=? AND ${active} RETURNING id,expires_at`).bind(await digest(access), await digest(refresh), now + accessSeconds * 1e3, now, hash, now)
+      WHERE refresh_hash=? AND ${active} RETURNING id,user_id,expires_at`).bind(await digest(access), await digest(refresh), now + accessSeconds * 1e3, now, hash, now)
   ]);
   const row = next.results[0];
   if (!row) return fail("credentials", 401);
+  if (await tombstoned(db, row.user_id)) { await hardDeleteAccount(db, row.user_id).catch(() => null); return fail("credentials", 401); }
   return json({
     sessionId: row.id,
     ...envelope(access, refresh, row.expires_at),
@@ -1289,12 +1290,95 @@ async function exportAccount(db, account) {
   );
 }
 __name(exportAccount, "exportAccount");
+const DELETE_CONFIRM_WORDS = new Set(["DELETE", "ВИДАЛИТИ", "УДАЛИТЬ", "刪除"]);
+async function accountFlags(db, account, adminUserId) {
+  if (!account) return account;
+  const ownerId = typeof adminUserId === "string" ? adminUserId.trim() : "";
+  const isOwner = ownerId !== "" && account.id === ownerId;
+  let isAdmin = isOwner;
+  if (!isAdmin) isAdmin = !!(await db.prepare("SELECT 1 FROM admin_grants WHERE user_id=? AND revoked_at IS NULL AND suspended_at IS NULL").bind(account.id).first().catch(() => null));
+  return { ...account, isOwner, isAdmin };
+}
+__name(accountFlags, "accountFlags");
+async function tombstoned(db, userId) {
+  try {
+    return !!(await db.prepare("SELECT 1 FROM account_deletions WHERE user_id_hash=?").bind(await digest(userId)).first());
+  } catch { return false; }
+}
+__name(tombstoned, "tombstoned");
+const HARD_DELETE_COLUMNS = [
+  ["sessions", "user_id"], ["workouts", "user_id"], ["habits", "user_id"],
+  ["will_relapses", "user_id"], ["will_diary_entries", "user_id"], ["will_goals", "user_id"], ["will_settings", "user_id"],
+  ["coach_profiles", "user_id"], ["athlete_profiles", "user_id"], ["training_plans", "owner_id"],
+  ["plan_assignments", "athlete_id"], ["plan_assignments", "coach_id"],
+  ["community_posts", "author_id"], ["post_reactions", "user_id"], ["post_reports", "reporter_id"],
+  ["community_events", "owner_id"], ["event_entries", "user_id"], ["eco_activities", "user_id"],
+  ["admin_totp_steps", "user_id"], ["admin_totp_secrets", "user_id"], ["account_suspensions", "user_id"],
+  ["mobile_sessions", "user_id"], ["sync_records", "user_id"], ["sync_receipts", "user_id"],
+  ["account_settings", "user_id"], ["account_links", "user_id"], ["nutrition_entries", "user_id"],
+  ["support_requests", "user_id"], ["room_attendance", "user_id"], ["room_coach_consents", "user_id"],
+  ["community_comments", "author_id"], ["comment_reports", "reporter_id"],
+  ["ai_profiles", "user_id"], ["ai_chats", "user_id"], ["ai_messages", "user_id"], ["ai_programs", "user_id"], ["ai_checkins", "user_id"],
+  ["athlete_measurements", "user_id"],
+  ["social_profiles", "user_id"], ["social_follows", "follower_id"], ["social_follows", "followee_id"],
+  ["social_blocks", "blocker_id"], ["social_blocks", "blocked_id"], ["social_saved", "user_id"],
+  ["social_conversations", "user_a"], ["social_conversations", "user_b"], ["social_messages", "sender_id"],
+  ["social_notifications", "user_id"], ["social_notifications", "actor_id"], ["social_reports", "reporter_id"], ["social_prefs", "user_id"],
+  ["arena_events", "owner_id"], ["arena_teams", "captain_id"], ["arena_team_members", "user_id"],
+  ["arena_team_requests", "user_id"], ["arena_team_requests", "created_by"], ["arena_entries", "user_id"],
+  ["arena_results", "user_id"], ["arena_result_history", "user_id"], ["arena_result_history", "actor_id"],
+  ["arena_task_done", "user_id"], ["arena_achievements", "user_id"], ["arena_prefs", "user_id"],
+  ["eco_records", "user_id"], ["eco_record_history", "actor_id"], ["eco_task_progress", "user_id"],
+  ["eco_challenges", "owner_id"], ["eco_challenge_entries", "user_id"], ["eco_challenge_results", "user_id"],
+  ["eco_achievements", "user_id"], ["eco_prefs", "user_id"], ["eco_events", "owner_id"], ["eco_event_entries", "user_id"],
+  ["coach_center_profiles", "user_id"], ["coach_clients", "coach_id"], ["coach_clients", "athlete_id"],
+  ["coach_client_consents", "coach_id"], ["coach_client_consents", "athlete_id"], ["coach_programs", "owner_id"],
+  ["coach_assignments", "coach_id"], ["coach_assignments", "athlete_id"], ["coach_assignment_results", "athlete_id"],
+  ["coach_calendar_events", "coach_id"], ["coach_attendance", "athlete_id"], ["coach_attendance", "coach_id"],
+  ["coach_attendance_history", "coach_id"], ["coach_attendance_history", "athlete_id"], ["coach_attendance_history", "actor_id"],
+  ["coach_reports", "coach_id"], ["coach_reports", "athlete_id"], ["coach_ai_drafts", "coach_id"], ["coach_ai_drafts", "athlete_id"],
+  ["rooms", "owner_id"], ["room_invite_links", "created_by"], ["room_join_requests", "user_id"],
+  ["room_memberships_meta", "user_id"], ["room_members", "user_id"], ["room_blocks", "user_id"], ["room_blocks", "blocked_by"],
+  ["room_materials", "author_id"], ["room_videos", "coach_id"],
+  ["account_birth_dates", "user_id"], ["account_age_changes", "user_id"], ["account_age_changes", "actor_id"],
+  ["junior_invitations", "coach_id"], ["junior_invitations", "guardian_id"], ["junior_groups", "coach_id"],
+  ["junior_programs", "coach_id"], ["junior_observations", "coach_id"],
+  ["admin_grants", "user_id"], ["admin_warnings", "user_id"], ["admin_warnings", "issued_by"],
+  ["admin_restrictions", "user_id"], ["admin_restrictions", "created_by"], ["admin_moderation_cases", "created_by"],
+  ["admin_backups", "recorded_by"]
+];
+async function hardDeleteAccount(db, userId) {
+  await db.prepare("DELETE FROM admin_cabinet_sessions WHERE session_hash IN (SELECT token_hash FROM sessions WHERE user_id=?)").bind(userId).run().catch(() => null);
+  await db.prepare("DELETE FROM mobile_used_refresh WHERE session_id IN (SELECT id FROM mobile_sessions WHERE user_id=?)").bind(userId).run().catch(() => null);
+  await db.prepare("DELETE FROM google_identities WHERE user_id=?").bind(userId).run().catch(() => null);
+  await db.prepare("DELETE FROM google_challenges WHERE user_id=?").bind(userId).run().catch(() => null);
+  const statements = [
+    db.prepare("UPDATE arena_events SET invited_user_id=NULL WHERE invited_user_id=?").bind(userId),
+    db.prepare("UPDATE arena_results SET reviewed_by=NULL WHERE reviewed_by=?").bind(userId),
+    db.prepare("UPDATE eco_challenge_results SET reviewed_by=NULL WHERE reviewed_by=?").bind(userId),
+    db.prepare("UPDATE room_join_requests SET decided_by=NULL WHERE decided_by=?").bind(userId),
+    db.prepare("UPDATE coach_calendar_events SET athlete_id=NULL WHERE athlete_id=?").bind(userId),
+    db.prepare("UPDATE room_audit_log SET actor_id=NULL,target_user_id=NULL WHERE actor_id=? OR target_user_id=?").bind(userId, userId),
+    db.prepare("UPDATE admin_moderation_cases SET assignee_id=NULL,decided_by=NULL WHERE assignee_id=? OR decided_by=?").bind(userId, userId),
+    db.prepare("UPDATE admin_module_flags SET updated_by=NULL WHERE updated_by=?").bind(userId),
+    db.prepare("UPDATE admin_settings SET updated_by=NULL WHERE updated_by=?").bind(userId),
+    db.prepare("UPDATE admin_ai_config SET updated_by=NULL WHERE updated_by=?").bind(userId),
+    db.prepare("UPDATE junior_consent_events SET actor_id=NULL WHERE actor_id=?").bind(userId),
+    db.prepare("DELETE FROM admin_audit WHERE actor_id=? OR target_id=?").bind(userId, userId),
+    db.prepare("DELETE FROM junior_group_members WHERE member_id=? OR member_id IN (SELECT p.id FROM junior_profiles p JOIN junior_invitations i ON i.id=p.id WHERE i.guardian_id=? OR i.coach_id=?)").bind(userId, userId, userId),
+    ...HARD_DELETE_COLUMNS.map(([table, column]) => db.prepare(`DELETE FROM ${table} WHERE ${column}=?`).bind(userId))
+  ];
+  statements.push(db.prepare("DELETE FROM users WHERE id=?").bind(userId));
+  statements.push(db.prepare("INSERT INTO account_deletions(user_id_hash,deleted_at) VALUES (?,?) ON CONFLICT(user_id_hash) DO NOTHING").bind(await digest(userId), Date.now()));
+  await db.batch(statements);
+}
+__name(hardDeleteAccount, "hardDeleteAccount");
 async function accounts({ db, account, path, method, read, tokenHash, adminUserId }) {
   if (!path.startsWith("/api/v1/account/")) return;
   if (!account) return fail("unauthorized", 401);
   if (path === "/api/v1/account/profile" && method === "GET") {
     const settings = await db.prepare("SELECT email_verified_at,searchable FROM account_settings WHERE user_id=?").bind(account.id).first();
-    return json({ account, emailVerified: !!settings?.email_verified_at, searchable: settings?.searchable === 1 });
+    return json({ account: await accountFlags(db, account, adminUserId), emailVerified: !!settings?.email_verified_at, searchable: settings?.searchable === 1 });
   }
   if (path === "/api/v1/account/profile" && method === "PUT") {
     const input = await read(), name = text(input.name);
@@ -1327,11 +1411,18 @@ async function accounts({ db, account, path, method, read, tokenHash, adminUserI
   if (path === "/api/v1/account/delete" && method === "POST") {
     if (account.id === adminUserId?.trim()) return fail("account_protected", 403);
     const input = await read();
-    if (input.confirm !== "DELETE" || !validPassword(input.password)) return fail("invalid", 400);
+    const confirm = typeof input.confirm === "string" ? input.confirm.trim().toUpperCase() : "";
+    if (!DELETE_CONFIRM_WORDS.has(confirm)) return fail("invalid", 400);
+    const now = Date.now();
+    const bucket = await digest(`account-delete:${account.id}`);
+    const budget = await db.prepare(
+      "INSERT INTO auth_budget VALUES (?,1,?) ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN expires_at<=? THEN 1 ELSE MIN(attempts+1,6) END, expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END RETURNING attempts"
+    ).bind(bucket, now + 900000, now, now).first().catch(() => null);
+    if ((budget?.attempts ?? 6) > 5) return json({ error: "rate" }, 429, { "Retry-After": "900" });
     const user = await db.prepare("SELECT salt,password_hash FROM users WHERE id=?").bind(account.id).first();
-    if (!user || !equal(await passwordHash(input.password, user.salt), user.password_hash)) return fail("credentials", 401);
-    const removed = await db.prepare("DELETE FROM users WHERE id=? AND password_hash=? AND NOT EXISTS(SELECT 1 FROM admin_audit WHERE actor_id=users.id)").bind(account.id, user.password_hash).run();
-    return removed.meta.changes ? json({ ok: true }, 200, { "Set-Cookie": "iron_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" }) : fail("account_protected", 403);
+    if (!user || typeof input.password !== "string" || !input.password || !equal(await passwordHash(input.password, user.salt), user.password_hash)) return fail("credentials", 401);
+    await hardDeleteAccount(db, account.id);
+    return json({ ok: true }, 200, { "Set-Cookie": "iron_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
   }
   return fail("missing", 404);
 }
@@ -2775,14 +2866,14 @@ var fail2 = /* @__PURE__ */ __name((error, status) => json2({ error }, status), 
 var sessionCookie = /* @__PURE__ */ __name((token, duration, url) => `iron_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${duration}${["localhost", "127.0.0.1"].includes(url.hostname) && url.protocol === "http:" ? "" : "; Secure"}`, "sessionCookie");
 var field = /* @__PURE__ */ __name((body, key) => typeof body[key] === "string" ? body[key] : "", "field");
 var maxAge = 7 * 86400;
-async function webLogin(db, account, authorizedHash, tokenHash, url, status) {
+async function webLogin(db, account, authorizedHash, tokenHash, url, status, adminUserId) {
   const newToken = hex(crypto.getRandomValues(new Uint8Array(32)));
   const [, createdSession] = await db.batch([
     db.prepare("DELETE FROM sessions WHERE expires_at <= ? OR token_hash = ?").bind(Date.now(), tokenHash),
     db.prepare("INSERT INTO sessions SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM account_suspensions WHERE user_id=?) AND EXISTS (SELECT 1 FROM users WHERE id=? AND password_hash=?)").bind(await digest(newToken), account.id, Date.now() + 1e3 * maxAge, account.id, account.id, authorizedHash)
   ]);
   if (!createdSession.meta.changes) return fail2("credentials", 401);
-  return json2({ account: account }, status, { "Set-Cookie": sessionCookie(newToken, maxAge, url) });
+  return json2({ account: await accountFlags(db, account, adminUserId) }, status, { "Set-Cookie": sessionCookie(newToken, maxAge, url) });
 }
 var worker_default = {
   async fetch(request, { ASSETS, DB, IRON_ADMIN_USER_ID, IRON_ADMIN_TOTP_SECRET, IRON_TOTP_ENCRYPTION_KEY, IRON_AI_LOCAL_KEY, IRON_MODEL, AI, IRON_AI_DAILY_LIMIT, IRON_AI_MODELS, IRON_REQUIRE_VERIFIED_EMAIL, IRON_MAIL_API_KEY, IRON_MAIL_FROM, IRON_PUBLIC_ORIGIN, IRON_MAIL, IRON_GOOGLE, GOOGLE_WEB_CLIENT_ID, IRON_GEMINI, IRON_AI_GEMINI_TRIAL, IRON_AI_GEMINI_DAILY_LIMIT, IRON_AGE_POLICY, IRON_TEEN_AGE_RULES, IRON_JUNIOR }, execution) {
@@ -2925,13 +3016,14 @@ var worker_default = {
           const row = await DB.prepare("SELECT * FROM users WHERE email=? AND NOT EXISTS (SELECT 1 FROM account_suspensions WHERE user_id=users.id) AND NOT EXISTS (SELECT 1 FROM admin_restrictions WHERE user_id=users.id AND expires_at>?)").bind(email, now).first();
           const hash = await passwordHash(password, row?.salt ?? "13d1bf502d1442b13d1bf502d1442b10");
           if (!row || !equal(hash, row.password_hash)) return fail2("credentials", 401);
+          if (await tombstoned(DB, row.id)) { await hardDeleteAccount(DB, row.id).catch(() => null); return fail2("credentials", 401); }
           authorizedHash = row.password_hash;
           const { id, name, role } = row;
           account2 = { id, name, role, email };
         }
         if (requireVerified && !await verification(DB, account2.id)) return fail2("verification_required", 403);
-        if (nativeCredentials) return await mobileLogin(DB, account2, field(input, "device").trim(), authorizedHash);
-        return await webLogin(DB, account2, authorizedHash, tokenHash, url, register ? 201 : 200);
+        if (nativeCredentials) return await mobileLogin(DB, await accountFlags(DB, account2, IRON_ADMIN_USER_ID), field(input, "device").trim(), authorizedHash);
+        return await webLogin(DB, account2, authorizedHash, tokenHash, url, register ? 201 : 200, IRON_ADMIN_USER_ID);
       }
       if (path === "/api/v1/logout" && method === "POST") {
         if (authorization) return fail2("origin", 403);
@@ -2943,6 +3035,10 @@ var worker_default = {
       ).bind(tokenHash, Date.now(), Date.now()).first();
       if (authorization && !account) return fail2("unauthorized", 401);
       if (requireVerified && account && !await verification(DB, account.id)) return fail2("verification_required", 403);
+      if (account && await tombstoned(DB, account.id)) {
+        await hardDeleteAccount(DB, account.id).catch(() => null);
+        return json2({ error: "unauthorized" }, 401, { "Set-Cookie": "iron_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
+      }
       if (googleRoute) {
         const [, platform, action] = googleRoute;
         if (!IRON_GOOGLE || (platform === "web" && !googleWebConfigured)) return fail2("unavailable", 503);
@@ -3009,9 +3105,10 @@ var worker_default = {
           WHERE g.subject=? AND a.email_verified_at IS NOT NULL
           AND NOT EXISTS(SELECT 1 FROM account_suspensions WHERE user_id=u.id)`).bind(identity.subject).first();
         if (!row) return fail2("credentials", 401);
+        if (await tombstoned(DB, row.id)) { await hardDeleteAccount(DB, row.id).catch(() => null); return fail2("credentials", 401); }
         const { password_hash: authorizedHash, ...linkedAccount } = row;
-        if (platform === "mobile") return await mobileLogin(DB, linkedAccount, device, authorizedHash);
-        return await webLogin(DB, linkedAccount, authorizedHash, tokenHash, url, 200);
+        if (platform === "mobile") return await mobileLogin(DB, await accountFlags(DB, linkedAccount, IRON_ADMIN_USER_ID), device, authorizedHash);
+        return await webLogin(DB, linkedAccount, authorizedHash, tokenHash, url, 200, IRON_ADMIN_USER_ID);
       }
       if (path === "/api/v1/auth/devices" || path.startsWith("/api/v1/auth/devices/")) {
         return account ? await mobileDevices(DB, account, path, method) : fail2("unauthorized", 401);
@@ -3062,7 +3159,7 @@ var worker_default = {
       if (juniorResponse) return juniorResponse;
       const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await willCabinet(context, url) ?? await level(context) ?? await training(context) ?? await ironAi(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await socialRoute(context, url) ?? await arenaRoute(context, url) ?? await ecoRoute(context, url) ?? await roomCenterRoute(context, url) ?? await coachRoute(context, url) ?? await community(context, url) ?? await adminCenterRoute(context, url) ?? await admin(context);
       if (moduleResponse) return moduleResponse;
-      if (path === "/api/v1/me" && method === "GET") return json2({ account: account || null });
+      if (path === "/api/v1/me" && method === "GET") return json2({ account: account ? await accountFlags(DB, account, IRON_ADMIN_USER_ID) : null });
       if (path === "/api/v1/workouts" && ["GET", "POST"].includes(method)) {
         if (!account) return fail2("unauthorized", 401);
         if (method === "GET") {

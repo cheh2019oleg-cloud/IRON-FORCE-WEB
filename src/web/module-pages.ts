@@ -20,7 +20,7 @@ type LocaleReact = {
 
 type Icon = ComponentType<{ size?: number; className?: string }>;
 type RoundIcon = ComponentType<{ size: number }>;
-type Account = { id: string; role: string } | null;
+type Account = { id: string; role: string; isOwner?: boolean; isAdmin?: boolean } | null;
 type Api = (path: string, method?: string, body?: object) => Promise<unknown>;
 
 export type ModuleKey = "ai" | "athlete" | "coach" | "room" | "social" | "arena" | "eco" | "zero" | "will" | "junior" | "admin";
@@ -67,14 +67,22 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
   const meta = modules.find((item) => item.key === mod) ?? modules[0];
   const rootRef = react.useRef<HTMLDivElement>(null);
   const [isAdmin, setIsAdmin] = react.useState(false);
+  const [accessRole, setAccessRole] = react.useState<string | null>(null);
 
   react.useEffect(() => {
-    if (!account?.id) { setIsAdmin(false); return; }
+    if (!account?.id) { setIsAdmin(false); setAccessRole(null); return; }
     let alive = true;
-    void api("admin/cabinet/access").then((r: any) => { if (alive) setIsAdmin(!!r?.role); }).catch(() => { if (alive) setIsAdmin(false); });
+    void api("admin/cabinet/access").then((r: any) => { if (alive) { setIsAdmin(!!r?.role); setAccessRole(typeof r?.role === "string" ? r.role : null); } }).catch(() => { if (alive) { setIsAdmin(false); setAccessRole(null); } });
     return () => { alive = false; };
     // eslint-disable-next-line
   }, [account?.id]);
+
+  const isOwner = account?.isOwner === true || accessRole === "owner";
+
+  react.useEffect(() => {
+    if (mod === null && account?.id && isOwner) navigate("/admin");
+    // eslint-disable-next-line
+  }, [mod, account?.id, isOwner]);
 
   react.useEffect(() => {
     if (!mod || mod === "zero") return;
@@ -112,7 +120,9 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
 
   const navLinks = [
     el("a", { key: "home", href: "/", onClick: (event: { preventDefault: () => void }) => go(event, "/") }, t("home")),
-    ...(account ? [el("a", { key: "dashboard", href: "/dashboard", onClick: (event: { preventDefault: () => void }) => go(event, "/dashboard") }, t("account"))] : []),
+    ...(account ? [isOwner
+      ? el("a", { key: "admin-center", href: "/admin", onClick: (event: { preventDefault: () => void }) => go(event, "/admin") }, "ADMIN CENTER")
+      : el("a", { key: "dashboard", href: "/dashboard", onClick: (event: { preventDefault: () => void }) => go(event, "/dashboard") }, t("account"))] : []),
     ...modules.filter((item) => item.key !== "admin" || isAdmin).map((item) => el("a", {
       key: item.key,
       href: item.path,
@@ -127,9 +137,11 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
 
   const cta = mod === "zero"
     ? null
-    : account
-      ? el("button", { key: "cta", className: "button primary", onClick: scrollToTarget }, t("account"))
-      : el("button", { key: "cta", className: "button primary", onClick: () => openAuth(mod === "coach" ? "coach" : "athlete", meta.targets[0]) }, t("join"));
+    : account && isOwner
+      ? el("a", { key: "cta", className: "button primary", href: "/admin", onClick: (event: { preventDefault: () => void }) => go(event, "/admin") }, "ADMIN CENTER")
+      : account
+        ? el("button", { key: "cta", className: "button primary", onClick: scrollToTarget }, t("account"))
+        : el("button", { key: "cta", className: "button primary", onClick: () => openAuth(mod === "coach" ? "coach" : "athlete", meta.targets[0]) }, t("join"));
 
   return el("article", { id: mod === "room" ? "community" : mod, className: "module-page", "data-module": mod },
     el("div", { className: "module-hero" },

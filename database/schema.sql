@@ -1619,3 +1619,8 @@ CREATE TABLE admin_backups (
 );
 
 CREATE INDEX admin_backups_created ON admin_backups(created_at DESC);
+
+CREATE TABLE account_deletions (
+ user_id_hash TEXT PRIMARY KEY,
+ deleted_at INTEGER NOT NULL
+);

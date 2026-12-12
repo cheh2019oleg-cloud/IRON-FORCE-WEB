@@ -27,18 +27,30 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
     const meta = modules.find((item) => item.key === mod) ?? modules[0];
     const rootRef = react.useRef(null);
     const [isAdmin, setIsAdmin] = react.useState(false);
+    const [accessRole, setAccessRole] = react.useState(null);
     react.useEffect(() => {
         if (!account?.id) {
             setIsAdmin(false);
+            setAccessRole(null);
             return;
         }
         let alive = true;
-        void api("admin/cabinet/access").then((r) => { if (alive)
-            setIsAdmin(!!r?.role); }).catch(() => { if (alive)
-            setIsAdmin(false); });
+        void api("admin/cabinet/access").then((r) => { if (alive) {
+            setIsAdmin(!!r?.role);
+            setAccessRole(typeof r?.role === "string" ? r.role : null);
+        } }).catch(() => { if (alive) {
+            setIsAdmin(false);
+            setAccessRole(null);
+        } });
         return () => { alive = false; };
         // eslint-disable-next-line
     }, [account?.id]);
+    const isOwner = account?.isOwner === true || accessRole === "owner";
+    react.useEffect(() => {
+        if (mod === null && account?.id && isOwner)
+            navigate("/admin");
+        // eslint-disable-next-line
+    }, [mod, account?.id, isOwner]);
     react.useEffect(() => {
         if (!mod || mod === "zero")
             return;
@@ -79,7 +91,9 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
     }
     const navLinks = [
         el("a", { key: "home", href: "/", onClick: (event) => go(event, "/") }, t("home")),
-        ...(account ? [el("a", { key: "dashboard", href: "/dashboard", onClick: (event) => go(event, "/dashboard") }, t("account"))] : []),
+        ...(account ? [isOwner
+                ? el("a", { key: "admin-center", href: "/admin", onClick: (event) => go(event, "/admin") }, "ADMIN CENTER")
+                : el("a", { key: "dashboard", href: "/dashboard", onClick: (event) => go(event, "/dashboard") }, t("account"))] : []),
         ...modules.filter((item) => item.key !== "admin" || isAdmin).map((item) => el("a", {
             key: item.key,
             href: item.path,
@@ -92,9 +106,11 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
         : null;
     const cta = mod === "zero"
         ? null
-        : account
-            ? el("button", { key: "cta", className: "button primary", onClick: scrollToTarget }, t("account"))
-            : el("button", { key: "cta", className: "button primary", onClick: () => openAuth(mod === "coach" ? "coach" : "athlete", meta.targets[0]) }, t("join"));
+        : account && isOwner
+            ? el("a", { key: "cta", className: "button primary", href: "/admin", onClick: (event) => go(event, "/admin") }, "ADMIN CENTER")
+            : account
+                ? el("button", { key: "cta", className: "button primary", onClick: scrollToTarget }, t("account"))
+                : el("button", { key: "cta", className: "button primary", onClick: () => openAuth(mod === "coach" ? "coach" : "athlete", meta.targets[0]) }, t("join"));
     return el("article", { id: mod === "room" ? "community" : mod, className: "module-page", "data-module": mod }, el("div", { className: "module-hero" }, meta.image ? el("img", { className: "module-hero-img", src: meta.image, alt: "", loading: "lazy" }) : null, el("div", { className: "module-hero-copy" }, el("span", { className: "eco-state " + meta.status }, t(meta.status)), el("h1", null, meta.name), el("p", null, t(meta.descriptionKey)), mod === "zero" ? el("p", { className: "manifesto" }, t("zeroSlogan")) : null, mod === "social" ? el("p", { className: "manifesto" }, t("socialSlogan")) : null, mod === "arena" ? el("p", { className: "manifesto" }, t("arenaSlogan")) : null, mod === "eco" ? el("p", { className: "manifesto" }, t("ecoSlogan")) : null, mod === "coach" ? el("p", { className: "manifesto" }, t("coachSlogan")) : null, mod === "room" ? el("p", { className: "manifesto" }, t("roomSlogan")) : null, mod === "junior" ? el("p", { className: "manifesto" }, t("juniorSlogan")) : null, roleNote, mod === "coach" && isAdmin ? el("a", { key: "switch-admin", className: "button secondary", href: "/admin", onClick: (event) => go(event, "/admin") }, "ADMIN CENTER") : null, mod === "admin" && account?.role === "coach" ? el("a", { key: "switch-coach", className: "button secondary", href: "/coach", onClick: (event) => go(event, "/coach") }, "COACH CENTER") : null, cta)), el("nav", { className: "module-nav", "aria-label": t("platform") }, ...navLinks), el("div", { ref: rootRef }, mod === "zero"
         ? el(ZeroEquipment, { react, t, locale, api, accountId: account?.id ?? null, roundIcon })
         : mod === "ai"
