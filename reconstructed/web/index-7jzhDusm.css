@@ -1908,3 +1908,13 @@ form select {
 .room-selected{outline:2px solid var(--ring,currentColor)}
 .room-presentation{display:grid;gap:.5rem}
 @media (max-width:640px){.room-qr{width:150px;height:150px}}
+
+.junior-cabinet .junior-tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1rem}
+.junior-tab.junior-selected{outline:2px solid var(--ring);outline-offset:1px}
+.junior-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:1rem;margin:1rem 0}
+.junior-athlete.junior-selected{outline:2px solid var(--ring)}
+.junior-badge{text-align:center}
+.junior-badge.junior-earned{border-color:var(--success)}
+.junior-badge p{font-size:1.6rem;margin:.2rem 0}
+.junior-chips{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1rem}
+.junior-exercise h3{margin-top:0}

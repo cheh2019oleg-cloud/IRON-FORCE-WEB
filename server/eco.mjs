@@ -12,6 +12,7 @@
 // cannot enter open events/challenges without a room and are hidden from
 // public stats; achievements only from facts; no invented CO2/saved-tree
 // estimates and no mandatory geolocation (event place is free text).
+import { accountAge } from "./age.mjs";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const categories = ["cleanup_area", "litter", "sorting", "recycling", "trees", "care", "eco_walk", "plogging", "cycling", "walking_routes", "reuse", "plastic_less", "resources", "public_initiative", "custom"];
 const units = ["minutes", "kg", "items", "trees", "meters", "sessions"];
@@ -70,8 +71,7 @@ async function notify(db, recipient, actor, targetType, targetId) {
     .bind(crypto.randomUUID(), recipient, actor, "event", targetType, targetId, Date.now()).run();
 }
 async function isMinor(db, userId) {
-  const row = await db.prepare("SELECT birth_year FROM ai_profiles WHERE user_id=?").bind(userId).first();
-  return !!row?.birth_year && (new Date().getUTCFullYear() - row.birth_year) < 18;
+  return (await accountAge(db, userId)).isMinor;
 }
 async function isSuspended(db, userId) {
   const row = await db.prepare("SELECT 1 FROM account_suspensions WHERE user_id=?").bind(userId).first();

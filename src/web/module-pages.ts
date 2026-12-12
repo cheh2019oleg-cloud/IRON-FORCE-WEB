@@ -8,6 +8,7 @@ import { ArenaCabinet } from "./arena-cabinet.js";
 import { EcoCabinet } from "./eco-cabinet.js";
 import { CoachCabinet } from "./coach-cabinet.js";
 import { RoomCabinet } from "./room-cabinet.js";
+import { JuniorCabinet } from "./junior-cabinet.js";
 
 type LocaleReact = {
   createElement: typeof createElement;
@@ -43,7 +44,7 @@ const modules: ModuleMeta[] = [
   { key: "eco", path: "/eco", name: "IRON ECO", status: "ecoFull", descriptionKey: "ecoDetail", image: "/ecosystem/eco.webp", targets: [] },
   { key: "zero", path: "/zero", name: "ZERO EQUIPMENT", status: "fullModule", descriptionKey: "zeroPlan", image: "/ecosystem/zero.webp", targets: [] },
   { key: "will", path: "/will", name: "IRON WILL", status: "willFull", descriptionKey: "willDetail", image: "/ecosystem/will.webp", targets: [] },
-  { key: "junior", path: "/junior", name: "IRON JUNIOR", status: "development", descriptionKey: "juniorDetail", image: "", targets: ["junior"] },
+  { key: "junior", path: "/junior", name: "IRON JUNIOR", status: "juniorFull", descriptionKey: "juniorDetail", image: "", targets: [] },
 ];
 
 interface ModulePageProps {
@@ -132,6 +133,7 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
         mod === "eco" ? el("p", { className: "manifesto" }, t("ecoSlogan")) : null,
         mod === "coach" ? el("p", { className: "manifesto" }, t("coachSlogan")) : null,
         mod === "room" ? el("p", { className: "manifesto" }, t("roomSlogan")) : null,
+        mod === "junior" ? el("p", { className: "manifesto" }, t("juniorSlogan")) : null,
         roleNote,
         cta,
       ),
@@ -156,6 +158,8 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
                       ? el(CoachCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("coach", "coach-cabinet") })
                       : mod === "room"
                         ? el(RoomCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "room-cabinet"), navigate })
+                        : mod === "junior"
+                          ? el(JuniorCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "junior-cabinet"), navigate })
                 : el("div", { className: "module-dashboard", "data-module": mod }, children),
     ),
   );
@@ -279,7 +283,7 @@ export function PlatformCards({ react, t, role, navigate, icons }: PlatformCards
     ),
     el("article", { id: "junior", className: "eco-split android-banner" },
       el("div", { className: "eco-editorial" },
-        state("development"),
+        state("juniorFull"),
         el("h3", null, "IRON JUNIOR"),
         el("p", null, t("juniorDetail")),
         link("/junior"),

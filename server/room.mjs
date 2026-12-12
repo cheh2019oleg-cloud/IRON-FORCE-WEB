@@ -13,6 +13,7 @@
 // removal or blocking deletes the membership row (and its coach consent
 // via FK), so legacy feed/schedule access ends immediately, while the
 // athlete's own workout journal is untouched.
+import { accountAge } from "./age.mjs";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const accessModes = ["private", "approval", "discoverable"];
 const materialKinds = ["guide", "instruction", "exercise", "complex", "recovery", "photo", "link", "program", "tip"];
@@ -60,11 +61,8 @@ async function isSuspended(db, userId) {
   return !!row;
 }
 async function ageInfo(db, userId) {
-  const row = await db.prepare("SELECT birth_year FROM ai_profiles WHERE user_id=?").bind(userId).first();
-  const birthYear = row?.birth_year ?? null;
-  if (!birthYear) return { birthYear: null, ageGroup: "unknown", isMinor: false, ageUnknown: true };
-  const age = new Date().getUTCFullYear() - birthYear;
-  return { birthYear, ageGroup: age < 18 ? "minor" : "adult", isMinor: age < 18, ageUnknown: false };
+  const a = await accountAge(db, userId);
+  return { birthYear: a.birthYear, ageGroup: a.isMinor ? "minor" : a.ageUnknown ? "unknown" : "adult", category: a.category, isMinor: a.isMinor, ageUnknown: a.ageUnknown };
 }
 async function audit(db, roomId, actorId, action, targetUserId, details) {
   await db.prepare("INSERT INTO room_audit_log (id,room_id,actor_id,action,target_user_id,details,created_at) VALUES (?,?,?,?,?,?,?)")

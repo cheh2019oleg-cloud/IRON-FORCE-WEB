@@ -13,6 +13,7 @@
 // rate limits; achievements only from facts and publishable to IRON SOCIAL
 // as kind=achievement posts. No payments, gambling, IRON WILL, nutrition,
 // measurement, medical or progress-photo data is read or copied here.
+import { accountAge, minorSql } from "./age.mjs";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const disciplines = ["strength", "bodyweight", "endurance", "functional", "running", "walking", "cycling", "circuit", "zero", "team", "other"];
 const formats = ["competition", "challenge", "marathon"];
@@ -64,8 +65,7 @@ async function notify(db, recipient, actor, eventId) {
     .bind(crypto.randomUUID(), recipient, actor, "event", "arena_event", eventId, Date.now()).run();
 }
 async function isMinor(db, userId) {
-  const row = await db.prepare("SELECT birth_year FROM ai_profiles WHERE user_id=?").bind(userId).first();
-  return !!row?.birth_year && (new Date().getUTCFullYear() - row.birth_year) < 18;
+  return (await accountAge(db, userId)).isMinor;
 }
 async function isSuspended(db, userId) {
   const row = await db.prepare("SELECT 1 FROM account_suspensions WHERE user_id=?").bind(userId).first();
@@ -119,9 +119,9 @@ async function rankingRows(db, eventId, criteria) {
     LEFT JOIN arena_prefs p ON p.user_id=r.user_id
     LEFT JOIN ai_profiles ap ON ap.user_id=r.user_id
     WHERE r.event_id=? AND r.state='verified' AND COALESCE(p.show_in_rankings,1)=1
-    AND NOT (ap.birth_year IS NOT NULL AND (?-ap.birth_year)<18)
+    AND NOT ${minorSql("r.user_id")}
     AND NOT EXISTS(SELECT 1 FROM account_suspensions s WHERE s.user_id=r.user_id)
-    ORDER BY r.value ${dir},r.reviewed_at,r.user_id`).bind(eventId, new Date().getUTCFullYear()).all();
+    ORDER BY r.value ${dir},r.reviewed_at,r.user_id`).bind(eventId).all();
   return withPlaces(results, criteria);
 }
 async function finishAchievements(db, ev, me) {

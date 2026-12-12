@@ -8,6 +8,7 @@
 // verified arena result) validated against the caller's own rows. No IRON
 // WILL, nutrition, measurement or medical data is read or copied here.
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { minorSql } from "./age.mjs";
 const kinds = ["post", "result", "workout", "record", "tip", "motivation", "question", "achievement"];
 const sources = ["", "athlete", "zero", "arena", "eco"];
 const categories = ["harassment", "spam", "fraud", "dangerous", "privacy", "inappropriate", "other"];
@@ -87,11 +88,11 @@ async function userRow(db, me, id) {
     (SELECT COUNT(*) FROM community_posts p WHERE p.author_id=u.id AND p.hidden_at IS NULL AND p.room_id IS NULL) posts,
     EXISTS(SELECT 1 FROM social_follows f WHERE f.follower_id=? AND f.followee_id=u.id) followingMe,
     EXISTS(SELECT 1 FROM account_suspensions s WHERE s.user_id=u.id) suspended,
-    EXISTS(SELECT 1 FROM ai_profiles ap WHERE ap.user_id=u.id AND ap.birth_year IS NOT NULL AND (?-ap.birth_year)<18) minor
+    ${minorSql("u.id")} minor
     FROM users u JOIN account_settings s ON s.user_id=u.id
     LEFT JOIN social_profiles sp ON sp.user_id=u.id
     LEFT JOIN coach_profiles cp ON cp.user_id=u.id WHERE u.id=?`)
-    .bind(me, new Date().getUTCFullYear(), id).first();
+    .bind(me, id).first();
 }
 function publicProfile(row, me) {
   const { avatarData, suspended, minor, searchable, ...rest } = row;
@@ -166,10 +167,10 @@ export async function socialRoute(context, url) {
     if (q.length > 80 || interest.length > 80 || (role && !["athlete", "coach"].includes(role))) return fail("invalid", 400);
     const clauses = [`s.searchable=1 AND COALESCE(sp.visibility,'public')<>'private' AND u.id<>?`,
       `NOT EXISTS(SELECT 1 FROM account_suspensions s2 WHERE s2.user_id=u.id)`,
-      `NOT EXISTS(SELECT 1 FROM ai_profiles ap WHERE ap.user_id=u.id AND ap.birth_year IS NOT NULL AND (?-ap.birth_year)<18)`,
+      `NOT ${minorSql("u.id")}`,
       `NOT EXISTS(SELECT 1 FROM social_blocks b WHERE b.blocker_id=? AND (b.blocked_id=u.id))`,
       `NOT EXISTS(SELECT 1 FROM social_blocks b WHERE b.blocker_id=u.id AND b.blocked_id=?)`];
-    const binds = [me, year, me, me];
+    const binds = [me, me, me];
     if (role) { clauses.push("u.role=?"); binds.push(role); }
     if (q) { clauses.push("instr(lower(u.name),lower(?))>0"); binds.push(q); }
     if (interest) { clauses.push("instr(lower(COALESCE(sp.interests,'')),lower(?))>0"); binds.push(interest); }

@@ -26,6 +26,7 @@
     "IRON_PUBLIC_ORIGIN": "https://broadsai.pp.ua",
     "IRON_REQUIRE_VERIFIED_EMAIL": "1",
     "IRON_AGE_POLICY": "1",
+"IRON_JUNIOR": "1",
     "IRON_AI_DAILY_LIMIT": "100"
   }
 }
