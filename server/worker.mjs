@@ -4,6 +4,7 @@ import { socialRoute } from "./social.mjs";
 import { arenaRoute } from "./arena.mjs";
 import { ecoRoute } from "./eco.mjs";
 import { coachRoute } from "./coach.mjs";
+import { roomCenterRoute } from "./room.mjs";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -3005,7 +3006,7 @@ var worker_default = {
       const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: AI, cloudAIDailyLimit: IRON_AI_DAILY_LIMIT, aiModels: IRON_AI_MODELS, geminiTrial: !requireAge && IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT };
       const juniorResponse = await juniorRoute(context, { enabled: juniorEnabled, required: requireAge });
       if (juniorResponse) return juniorResponse;
-      const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await willCabinet(context, url) ?? await level(context) ?? await training(context) ?? await ironAi(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await socialRoute(context, url) ?? await arenaRoute(context, url) ?? await ecoRoute(context, url) ?? await coachRoute(context, url) ?? await community(context, url) ?? await admin(context);
+      const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await willCabinet(context, url) ?? await level(context) ?? await training(context) ?? await ironAi(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await socialRoute(context, url) ?? await arenaRoute(context, url) ?? await ecoRoute(context, url) ?? await roomCenterRoute(context, url) ?? await coachRoute(context, url) ?? await community(context, url) ?? await admin(context);
       if (moduleResponse) return moduleResponse;
       if (path === "/api/v1/me" && method === "GET") return json2({ account: account || null });
       if (path === "/api/v1/workouts" && ["GET", "POST"].includes(method)) {
@@ -3094,8 +3095,8 @@ var worker_default = {
         const invite = field(input, "invite").trim().toLowerCase();
         if (!/^[a-f0-9]{32}$/.test(invite)) return fail2("invalid", 400);
         const [room] = await DB.batch([
-          DB.prepare("SELECT id FROM rooms WHERE invite=? AND admission_paused=0").bind(invite),
-          DB.prepare("INSERT INTO room_members SELECT id,? FROM rooms WHERE invite=? AND admission_paused=0 AND owner_id<>? ON CONFLICT DO NOTHING").bind(account.id, invite, account.id)
+          DB.prepare("SELECT id FROM rooms WHERE invite=? AND admission_paused=0 AND NOT EXISTS (SELECT 1 FROM room_blocks b WHERE b.room_id=rooms.id AND b.user_id=?) AND NOT EXISTS (SELECT 1 FROM room_center_profiles p WHERE p.room_id=rooms.id AND p.access_mode<>'private') AND NOT EXISTS (SELECT 1 FROM coach_room_meta m WHERE m.room_id=rooms.id AND m.archived=1)").bind(invite, account.id),
+          DB.prepare("INSERT INTO room_members SELECT id,? FROM rooms WHERE invite=? AND admission_paused=0 AND owner_id<>? AND NOT EXISTS (SELECT 1 FROM room_blocks b WHERE b.room_id=rooms.id AND b.user_id=?) AND NOT EXISTS (SELECT 1 FROM room_center_profiles p WHERE p.room_id=rooms.id AND p.access_mode<>'private') AND NOT EXISTS (SELECT 1 FROM coach_room_meta m WHERE m.room_id=rooms.id AND m.archived=1) ON CONFLICT DO NOTHING").bind(account.id, invite, account.id, account.id)
         ]);
         return room.results.length ? json2(room.results[0]) : fail2("missing", 404);
       }
