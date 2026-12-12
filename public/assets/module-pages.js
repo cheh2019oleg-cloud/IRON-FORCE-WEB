@@ -8,6 +8,7 @@ import { EcoCabinet } from "./eco-cabinet.js";
 import { CoachCabinet } from "./coach-cabinet.js";
 import { RoomCabinet } from "./room-cabinet.js";
 import { JuniorCabinet } from "./junior-cabinet.js";
+import { AdminCabinet } from "./admin-cabinet.js";
 const modules = [
     { key: "ai", path: "/ai", name: "IRON AI", status: "fullModule", descriptionKey: "aiCoach", image: "/ecosystem/ai.webp", targets: ["iron-ai-tools"] },
     { key: "athlete", path: "/athlete", name: "IRON ATHLETE", status: "athleteFull", descriptionKey: "athleteDetail", image: "/ecosystem/athlete.webp", targets: [] },
@@ -19,6 +20,7 @@ const modules = [
     { key: "zero", path: "/zero", name: "ZERO EQUIPMENT", status: "fullModule", descriptionKey: "zeroPlan", image: "/ecosystem/zero.webp", targets: [] },
     { key: "will", path: "/will", name: "IRON WILL", status: "willFull", descriptionKey: "willDetail", image: "/ecosystem/will.webp", targets: [] },
     { key: "junior", path: "/junior", name: "IRON JUNIOR", status: "juniorFull", descriptionKey: "juniorDetail", image: "", targets: [] },
+    { key: "admin", path: "/admin", name: "ADMIN CENTER", status: "adminFull", descriptionKey: "adminDetail", image: "", targets: [] },
 ];
 export function ModulePage({ react, t, locale, mod, account, api, navigate, openAuth, roundIcon, children }) {
     const el = react.createElement;
@@ -65,7 +67,7 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
     const navLinks = [
         el("a", { key: "home", href: "/", onClick: (event) => go(event, "/") }, t("home")),
         ...(account ? [el("a", { key: "dashboard", href: "/dashboard", onClick: (event) => go(event, "/dashboard") }, t("account"))] : []),
-        ...modules.map((item) => el("a", {
+        ...modules.filter((item) => item.key !== "admin").map((item) => el("a", {
             key: item.key,
             href: item.path,
             "aria-current": item.key === mod ? "page" : undefined,
@@ -100,7 +102,9 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
                                         ? el(RoomCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "room-cabinet"), navigate })
                                         : mod === "junior"
                                             ? el(JuniorCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "junior-cabinet"), navigate })
-                                            : el("div", { className: "module-dashboard", "data-module": mod }, children)));
+                                            : mod === "admin"
+                                                ? el(AdminCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "admin-cabinet") })
+                                                : el("div", { className: "module-dashboard", "data-module": mod }, children)));
 }
 export function PlatformCards({ react, t, role, navigate, icons }) {
     const el = react.createElement;

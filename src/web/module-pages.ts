@@ -9,6 +9,7 @@ import { EcoCabinet } from "./eco-cabinet.js";
 import { CoachCabinet } from "./coach-cabinet.js";
 import { RoomCabinet } from "./room-cabinet.js";
 import { JuniorCabinet } from "./junior-cabinet.js";
+import { AdminCabinet } from "./admin-cabinet.js";
 
 type LocaleReact = {
   createElement: typeof createElement;
@@ -22,7 +23,7 @@ type RoundIcon = ComponentType<{ size: number }>;
 type Account = { id: string; role: string } | null;
 type Api = (path: string, method?: string, body?: object) => Promise<unknown>;
 
-export type ModuleKey = "ai" | "athlete" | "coach" | "room" | "social" | "arena" | "eco" | "zero" | "will" | "junior";
+export type ModuleKey = "ai" | "athlete" | "coach" | "room" | "social" | "arena" | "eco" | "zero" | "will" | "junior" | "admin";
 
 interface ModuleMeta {
   key: ModuleKey;
@@ -45,6 +46,7 @@ const modules: ModuleMeta[] = [
   { key: "zero", path: "/zero", name: "ZERO EQUIPMENT", status: "fullModule", descriptionKey: "zeroPlan", image: "/ecosystem/zero.webp", targets: [] },
   { key: "will", path: "/will", name: "IRON WILL", status: "willFull", descriptionKey: "willDetail", image: "/ecosystem/will.webp", targets: [] },
   { key: "junior", path: "/junior", name: "IRON JUNIOR", status: "juniorFull", descriptionKey: "juniorDetail", image: "", targets: [] },
+  { key: "admin", path: "/admin", name: "ADMIN CENTER", status: "adminFull", descriptionKey: "adminDetail", image: "", targets: [] },
 ];
 
 interface ModulePageProps {
@@ -102,7 +104,7 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
   const navLinks = [
     el("a", { key: "home", href: "/", onClick: (event: { preventDefault: () => void }) => go(event, "/") }, t("home")),
     ...(account ? [el("a", { key: "dashboard", href: "/dashboard", onClick: (event: { preventDefault: () => void }) => go(event, "/dashboard") }, t("account"))] : []),
-    ...modules.map((item) => el("a", {
+    ...modules.filter((item) => item.key !== "admin").map((item) => el("a", {
       key: item.key,
       href: item.path,
       "aria-current": item.key === mod ? "page" : undefined,
@@ -160,6 +162,8 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
                         ? el(RoomCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "room-cabinet"), navigate })
                         : mod === "junior"
                           ? el(JuniorCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "junior-cabinet"), navigate })
+                          : mod === "admin"
+                            ? el(AdminCabinet, { react, t, locale, api, accountId: account?.id ?? null, onLogin: () => openAuth("athlete", "admin-cabinet") })
                 : el("div", { className: "module-dashboard", "data-module": mod }, children),
     ),
   );

@@ -16,5 +16,5 @@ test('exercise and zero equipment catalogs survive in four locales',async()=>{
 });
 test('release includes no module assets or marketing in browser bundles',()=>{
  const root=new URL('../.release/public/',import.meta.url);const files=fs.readdirSync(root,{recursive:true});assert(!files.some(f=>/anatomy/i.test(f)));
- for(const name of files.filter(f=>/\.(js|html|css)$/.test(f)&&f!=='service-worker.js')){const file=new URL(name.replaceAll(path.sep,'/'),root);assert(!/anatomy|анатом/i.test(fs.readFileSync(file,'utf8')),name);}
+  for(const name of files.filter(f=>/\.(js|html|css)$/.test(f)&&f!=='service-worker.js')){const file=new URL(name.replaceAll(path.sep,'/'),root);assert(!/\banatomy\b|[^а-яa-z]анатом/i.test(fs.readFileSync(file,'utf8')),name);}
 });

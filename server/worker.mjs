@@ -1,5 +1,6 @@
 import { accountMailLocale, accountMailMessage } from "./mail/account-message.mjs";
 import { accountAge, ageOnDate } from "./age.mjs";
+import { adminCenterRoute } from "./admin-center.mjs";
 import { juniorRoute, registrationAgeError } from "./junior.mjs";
 import { socialRoute } from "./social.mjs";
 import { arenaRoute } from "./arena.mjs";
@@ -34,7 +35,8 @@ async function mobileAccount(db, authorization) {
   if (!accessPattern.test(token)) return null;
   return db.prepare(`SELECT u.id,u.name,u.email,u.role FROM mobile_sessions m JOIN users u ON u.id=m.user_id
     WHERE m.access_hash=? AND m.access_expires_at>? AND m.expires_at>? AND m.revoked_at IS NULL
-    AND NOT EXISTS(SELECT 1 FROM account_suspensions WHERE user_id=u.id)`).bind(await digest(token), Date.now(), Date.now()).first();
+    AND NOT EXISTS(SELECT 1 FROM account_suspensions WHERE user_id=u.id)
+    AND NOT EXISTS(SELECT 1 FROM admin_restrictions WHERE user_id=u.id AND expires_at>?)`).bind(await digest(token), Date.now(), Date.now(), Date.now()).first();
 }
 __name(mobileAccount, "mobileAccount");
 var envelope = /* @__PURE__ */ __name((accessToken, refreshToken, refreshExpiry) => ({
@@ -2660,7 +2662,7 @@ async function admin({ db, account, path, method, read, tokenHash, adminUserId, 
     if (typeof paused !== "boolean") return fail("invalid", 400);
     const value = paused ? 1 : 0;
     const [, , room] = await db.batch([
-      db.prepare(`INSERT INTO admin_audit SELECT ?,?,?,id,? FROM rooms WHERE id=? AND admission_paused<>?`).bind(crypto.randomUUID(), account.id, paused ? "pause_room_admission" : "open_room_admission", now, admission, value),
+      db.prepare(`INSERT INTO admin_audit(id,actor_id,action,target_id,created_at) SELECT ?,?,?,id,? FROM rooms WHERE id=? AND admission_paused<>?`).bind(crypto.randomUUID(), account.id, paused ? "pause_room_admission" : "open_room_admission", now, admission, value),
       db.prepare("UPDATE rooms SET admission_paused=? WHERE id=? AND admission_paused<>?").bind(value, admission, value),
       db.prepare("SELECT 1 FROM rooms WHERE id=?").bind(admission)
     ]);
@@ -2671,7 +2673,7 @@ async function admin({ db, account, path, method, read, tokenHash, adminUserId, 
     const decision = text((await read()).decision);
     if (decision !== "hide" && decision !== "dismiss") return fail("invalid", 400);
     const results = await db.batch([
-      db.prepare(`INSERT INTO admin_audit SELECT ?,?,?,?,? WHERE EXISTS
+      db.prepare(`INSERT INTO admin_audit(id,actor_id,action,target_id,created_at) SELECT ?,?,?,?,? WHERE EXISTS
         (SELECT 1 FROM comment_reports WHERE comment_id=? AND reviewed_at IS NULL)`).bind(crypto.randomUUID(), account.id, decision === "hide" ? "hide_comment" : "dismiss_comment", comment, now, comment),
       ...decision === "hide" ? [db.prepare(`UPDATE community_comments SET hidden_at=? WHERE id=? AND hidden_at IS NULL
         AND EXISTS(SELECT 1 FROM comment_reports WHERE comment_id=? AND reviewed_at IS NULL)`).bind(now, comment, comment)] : [],
@@ -2691,7 +2693,7 @@ async function admin({ db, account, path, method, read, tokenHash, adminUserId, 
     const report = await db.prepare("SELECT reporter_id,target_type,target_id FROM social_reports WHERE id=? AND reviewed_at IS NULL").bind(socialReport).first();
     if (!report) return fail("missing", 404);
     await db.batch([
-      db.prepare("INSERT INTO admin_audit VALUES (?,?,?,?,?)").bind(crypto.randomUUID(), account.id, decision === "hide" ? "hide_social_report" : "dismiss_social_report", socialReport, now),
+      db.prepare("INSERT INTO admin_audit(id,actor_id,action,target_id,created_at) VALUES (?,?,?,?,?)").bind(crypto.randomUUID(), account.id, decision === "hide" ? "hide_social_report" : "dismiss_social_report", socialReport, now),
       db.prepare("UPDATE social_reports SET reviewed_at=? WHERE id=?").bind(now, socialReport),
     ]);
     if (decision === "hide" && report.target_type === "profile") {
@@ -2717,7 +2719,7 @@ async function admin({ db, account, path, method, read, tokenHash, adminUserId, 
   const ticket = path.match(/^\/api\/v1\/admin\/support\/([a-f0-9-]{36})$/)?.[1];
   if (ticket && method === "DELETE") {
     const [, closed] = await db.batch([
-      db.prepare("INSERT INTO admin_audit SELECT ?,?,'close_support',id,? FROM support_requests WHERE id=? AND closed_at IS NULL").bind(crypto.randomUUID(), account.id, now, ticket),
+      db.prepare("INSERT INTO admin_audit(id,actor_id,action,target_id,created_at) SELECT ?,?,'close_support',id,? FROM support_requests WHERE id=? AND closed_at IS NULL").bind(crypto.randomUUID(), account.id, now, ticket),
       db.prepare("UPDATE support_requests SET closed_at=? WHERE id=? AND closed_at IS NULL").bind(now, ticket)
     ]);
     return closed.meta.changes ? json({ ok: true }) : fail("missing", 404);
@@ -2728,7 +2730,7 @@ async function admin({ db, account, path, method, read, tokenHash, adminUserId, 
     const suspend = method === "PUT";
     const statements = [
       db.prepare(
-        suspend ? "INSERT INTO admin_audit SELECT ?,?,?,id,? FROM users WHERE id=? AND NOT EXISTS (SELECT 1 FROM account_suspensions WHERE user_id=users.id)" : "INSERT INTO admin_audit SELECT ?,?,?,user_id,? FROM account_suspensions WHERE user_id=?"
+        suspend ? "INSERT INTO admin_audit(id,actor_id,action,target_id,created_at) SELECT ?,?,?,id,? FROM users WHERE id=? AND NOT EXISTS (SELECT 1 FROM account_suspensions WHERE user_id=users.id)" : "INSERT INTO admin_audit(id,actor_id,action,target_id,created_at) SELECT ?,?,?,user_id,? FROM account_suspensions WHERE user_id=?"
       ).bind(crypto.randomUUID(), account.id, suspend ? "suspend_account" : "restore_account", now, user),
       suspend ? db.prepare("INSERT INTO account_suspensions SELECT id,? FROM users WHERE id=? ON CONFLICT DO NOTHING").bind(now, user) : db.prepare("DELETE FROM account_suspensions WHERE user_id=?").bind(user),
       ...suspend ? [
@@ -2747,7 +2749,7 @@ async function admin({ db, account, path, method, read, tokenHash, adminUserId, 
     const guard = kind === "posts" ? " AND EXISTS (SELECT 1 FROM post_reports WHERE post_id=? AND reviewed_at IS NULL)" : "";
     const parameters = kind === "posts" ? [id, id] : [id];
     const changes = await db.batch([
-      db.prepare(`INSERT INTO admin_audit SELECT ?,?,?,?,? FROM ${table} WHERE id=? AND ${visible} IS NULL${guard}`).bind(crypto.randomUUID(), account.id, kind === "posts" ? "hide_post" : "archive_event", id, now, ...parameters),
+      db.prepare(`INSERT INTO admin_audit(id,actor_id,action,target_id,created_at) SELECT ?,?,?,?,? FROM ${table} WHERE id=? AND ${visible} IS NULL${guard}`).bind(crypto.randomUUID(), account.id, kind === "posts" ? "hide_post" : "archive_event", id, now, ...parameters),
       db.prepare(`UPDATE ${table} SET ${visible}=? WHERE id=? AND ${visible} IS NULL${guard}`).bind(now, ...parameters),
       ...kind === "posts" ? [db.prepare("UPDATE post_reports SET reviewed_at=? WHERE post_id=? AND reviewed_at IS NULL").bind(now, id)] : []
     ]);
@@ -2879,6 +2881,8 @@ var worker_default = {
         if (register) {
           const ageError = registrationAgeError(input, requireAge, requireVerified ? IRON_TEEN_AGE_RULES : undefined, now);
           if (ageError) return fail2(ageError, ageError === "age_required" ? 400 : 403);
+          const regSetting = await DB.prepare("SELECT value FROM admin_settings WHERE key='registration_open'").bind().first().catch(() => null);
+          if (regSetting?.value === "0") return fail2("registration_closed", 403);
         }
         const email = field(input, "email").trim().toLowerCase();
         const password = field(input, "password");
@@ -2916,7 +2920,7 @@ var worker_default = {
           if (mailReady(mail)) execution.waitUntil(requestAccountLink(DB, email, "verify", mail, accountMailLocale(request.headers.get("Accept-Language"))).catch(() => console.error("Unable to issue registration verification")));
           if (requireVerified) return json2({ account: account2, verificationRequired: true }, 201);
         } else {
-          const row = await DB.prepare("SELECT * FROM users WHERE email=? AND NOT EXISTS (SELECT 1 FROM account_suspensions WHERE user_id=users.id)").bind(email).first();
+          const row = await DB.prepare("SELECT * FROM users WHERE email=? AND NOT EXISTS (SELECT 1 FROM account_suspensions WHERE user_id=users.id) AND NOT EXISTS (SELECT 1 FROM admin_restrictions WHERE user_id=users.id AND expires_at>?)").bind(email, now).first();
           const hash = await passwordHash(password, row?.salt ?? "13d1bf502d1442b13d1bf502d1442b10");
           if (!row || !equal(hash, row.password_hash)) return fail2("credentials", 401);
           authorizedHash = row.password_hash;
@@ -2933,8 +2937,8 @@ var worker_default = {
         return json2({ ok: true }, 200, { "Set-Cookie": sessionCookie("", 0, url) });
       }
       const account = authorization ? await mobileAccount(DB, authorization) : tokenHash && await DB.prepare(
-        "SELECT u.id,u.name,u.email,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND NOT EXISTS (SELECT 1 FROM account_suspensions WHERE user_id=u.id)"
-      ).bind(tokenHash, Date.now()).first();
+        "SELECT u.id,u.name,u.email,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND NOT EXISTS (SELECT 1 FROM account_suspensions WHERE user_id=u.id) AND NOT EXISTS (SELECT 1 FROM admin_restrictions WHERE user_id=u.id AND expires_at>?)"
+      ).bind(tokenHash, Date.now(), Date.now()).first();
       if (authorization && !account) return fail2("unauthorized", 401);
       if (requireVerified && account && !await verification(DB, account.id)) return fail2("verification_required", 403);
       if (googleRoute) {
@@ -3030,10 +3034,31 @@ var worker_default = {
         const a = await accountAge(DB, account.id, now);
         return json2({ ok: true, correction: kind === "correction", category: a.category, birthDateSet: true });
       }
-      const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: AI, cloudAIDailyLimit: IRON_AI_DAILY_LIMIT, aiModels: IRON_AI_MODELS, geminiTrial: !requireAge && IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT };
+      let effectiveCloudAI = AI, effectiveAiLimit = IRON_AI_DAILY_LIMIT;
+      try {
+        const [aiCfg, settingsRows, flagRows] = await DB.batch([
+          DB.prepare("SELECT key,value FROM admin_ai_config"),
+          DB.prepare("SELECT key,value FROM admin_settings"),
+          DB.prepare("SELECT module,maintenance FROM admin_module_flags WHERE maintenance=1"),
+        ]);
+        const aiMap = Object.fromEntries((aiCfg.results ?? []).map((x) => [x.key, x.value]));
+        if (aiMap.cloud_enabled === "0") effectiveCloudAI = null;
+        if (aiMap.daily_limit !== undefined && /^\d+$/.test(aiMap.daily_limit)) effectiveAiLimit = aiMap.daily_limit;
+        const setMap = Object.fromEntries((settingsRows.results ?? []).map((x) => [x.key, x.value]));
+        const isAdminish = !!account && ((IRON_ADMIN_USER_ID && account.id === IRON_ADMIN_USER_ID.trim()) || !!(await DB.prepare("SELECT 1 FROM admin_grants WHERE user_id=? AND revoked_at IS NULL").bind(account.id).first().catch(() => null)));
+        if (!isAdminish && path.startsWith("/api/v1/") && !path.startsWith("/api/v1/admin/") && !["/api/v1/health", "/api/v1/ready"].includes(path)) {
+          if (setMap.maintenance_global === "1") return fail2("maintenance", 503);
+          const modulePrefixes = { social: "/api/v1/social/", arena: "/api/v1/arena/", eco: "/api/v1/eco/", coach: "/api/v1/coach/", room: "/api/v1/room-center/", junior: "/api/v1/junior/", ai: "/api/v1/ai/" };
+          for (const row of flagRows.results ?? []) {
+            const prefix = modulePrefixes[row.module];
+            if (prefix && path.startsWith(prefix)) return fail2("module_maintenance", 503);
+          }
+        }
+      } catch {}
+      const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: effectiveCloudAI, cloudAIDailyLimit: effectiveAiLimit, aiModels: IRON_AI_MODELS, geminiTrial: !requireAge && IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT, mail };
       const juniorResponse = await juniorRoute(context, { enabled: juniorEnabled, required: requireAge });
       if (juniorResponse) return juniorResponse;
-      const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await willCabinet(context, url) ?? await level(context) ?? await training(context) ?? await ironAi(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await socialRoute(context, url) ?? await arenaRoute(context, url) ?? await ecoRoute(context, url) ?? await roomCenterRoute(context, url) ?? await coachRoute(context, url) ?? await community(context, url) ?? await admin(context);
+      const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await willCabinet(context, url) ?? await level(context) ?? await training(context) ?? await ironAi(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await socialRoute(context, url) ?? await arenaRoute(context, url) ?? await ecoRoute(context, url) ?? await roomCenterRoute(context, url) ?? await coachRoute(context, url) ?? await community(context, url) ?? await adminCenterRoute(context, url) ?? await admin(context);
       if (moduleResponse) return moduleResponse;
       if (path === "/api/v1/me" && method === "GET") return json2({ account: account || null });
       if (path === "/api/v1/workouts" && ["GET", "POST"].includes(method)) {
