@@ -67,10 +67,11 @@ async function mobileRefresh(db, input) {
     db.prepare("UPDATE mobile_sessions SET revoked_at=? WHERE revoked_at IS NULL AND id=(SELECT session_id FROM mobile_used_refresh WHERE hash=?)").bind(now, hash),
     db.prepare(`INSERT INTO mobile_used_refresh SELECT refresh_hash,id FROM mobile_sessions WHERE refresh_hash=? AND ${active}`).bind(hash, now),
     db.prepare(`UPDATE mobile_sessions SET access_hash=?,refresh_hash=?,access_expires_at=MIN(?,expires_at),last_used_at=?
-      WHERE refresh_hash=? AND ${active} RETURNING id,expires_at`).bind(await digest(access), await digest(refresh), now + accessSeconds * 1e3, now, hash, now)
+      WHERE refresh_hash=? AND ${active} RETURNING id,user_id,expires_at`).bind(await digest(access), await digest(refresh), now + accessSeconds * 1e3, now, hash, now)
   ]);
   const row = next.results[0];
   if (!row) return fail("credentials", 401);
+  if (await tombstoned(db, row.user_id)) { await hardDeleteAccount(db, row.user_id).catch(() => null); return fail("credentials", 401); }
   return json({
     sessionId: row.id,
     ...envelope(access, refresh, row.expires_at),
@@ -321,7 +322,7 @@ var strings = {
   ecoText: ["\u0421\u043F\u043E\u0440\u0442\u0438\u0432\u043D\u0456 \u0456\u043D\u0456\u0446\u0456\u0430\u0442\u0438\u0432\u0438 \u0434\u043B\u044F \u0434\u043E\u0432\u043A\u0456\u043B\u043B\u044F.", "Sports initiatives for the environment.", "\u0421\u043F\u043E\u0440\u0442\u0438\u0432\u043D\u044B\u0435 \u0438\u043D\u0438\u0446\u0438\u0430\u0442\u0438\u0432\u044B \u0434\u043B\u044F \u043E\u043A\u0440\u0443\u0436\u0430\u044E\u0449\u0435\u0439 \u0441\u0440\u0435\u0434\u044B.", "\u7D50\u5408\u904B\u52D5\u8207\u74B0\u5883\u4FDD\u8B77\u7684\u5021\u8B70\u3002"],
   zero: ["\u0422\u0440\u0435\u043D\u0443\u0432\u0430\u043D\u043D\u044F \u0431\u0435\u0437 \u043E\u0431\u043B\u0430\u0434\u043D\u0430\u043D\u043D\u044F.", "Training without equipment.", "\u0422\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0438 \u0431\u0435\u0437 \u043E\u0431\u043E\u0440\u0443\u0434\u043E\u0432\u0430\u043D\u0438\u044F.", "\u7121\u5668\u6750\u8A13\u7DF4\u3002"],
   will: ["\u0414\u0438\u0441\u0446\u0438\u043F\u043B\u0456\u043D\u0430 \u0442\u0430 \u0441\u043F\u043E\u0440\u0442\u0438\u0432\u043D\u0456 \u0437\u0432\u0438\u0447\u043A\u0438.", "Discipline and sporting habits.", "\u0414\u0438\u0441\u0446\u0438\u043F\u043B\u0438\u043D\u0430 \u0438 \u0441\u043F\u043E\u0440\u0442\u0438\u0432\u043D\u044B\u0435 \u043F\u0440\u0438\u0432\u044B\u0447\u043A\u0438.", "\u57F9\u990A\u81EA\u5F8B\u8207\u904B\u52D5\u7FD2\u6163\u3002"],
-  android: ["Android-\u0437\u0430\u0441\u0442\u043E\u0441\u0443\u043D\u043E\u043A \u0440\u043E\u0437\u0440\u043E\u0431\u043B\u044F\u0454\u0442\u044C\u0441\u044F \u043E\u043A\u0440\u0435\u043C\u043E.", "The Android app is being developed separately.", "Android-\u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0440\u0430\u0437\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u043E.", "Android \u61C9\u7528\u7A0B\u5F0F\u6B63\u5728\u7368\u7ACB\u958B\u767C\u3002"],
+  android: ["Застосунок IRON FORCE 1.0.0 для Android уже доступний.", "The IRON FORCE 1.0.0 Android app is now available.", "Приложение IRON FORCE 1.0.0 для Android уже доступно.", "IRON FORCE 1.0.0 Android 應用程式現已推出。"],
   account: ["\u041A\u0430\u0431\u0456\u043D\u0435\u0442", "Dashboard", "\u041A\u0430\u0431\u0438\u043D\u0435\u0442", "\u63A7\u5236\u53F0"],
   name: ["\u0406\u043C\u2019\u044F", "Name", "\u0418\u043C\u044F", "\u59D3\u540D"],
   email: ["\u0415\u043B\u0435\u043A\u0442\u0440\u043E\u043D\u043D\u0430 \u043F\u043E\u0448\u0442\u0430", "Email", "\u042D\u043B\u0435\u043A\u0442\u0440\u043E\u043D\u043D\u0430\u044F \u043F\u043E\u0447\u0442\u0430", "\u96FB\u5B50\u90F5\u4EF6"],
@@ -390,9 +391,18 @@ var strings = {
   ecoFull:["\u041f\u043e\u0432\u043d\u043e\u0446\u0456\u043d\u043d\u0430 \u0441\u043f\u043e\u0440\u0442\u0438\u0432\u043d\u043e-\u0435\u043a\u043e\u043b\u043e\u0433\u0456\u0447\u043d\u0430 \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u0430","Full sports-and-ecology platform","\u041f\u043e\u043b\u043d\u043e\u0446\u0435\u043d\u043d\u0430\u044f \u0441\u043f\u043e\u0440\u0442\u0438\u0432\u043d\u043e-\u044d\u043a\u043e\u043b\u043e\u0433\u0438\u0447\u0435\u0441\u043a\u0430\u044f \u043f\u043b\u0430\u0442\u0444\u043e\u0440\u043c\u0430","\u5b8c\u6574\u904b\u52d5\u8207\u74b0\u4fdd\u5e73\u53f0"],ecoSlogan:["\u0421\u0438\u043b\u044c\u043d\u0435 \u0442\u0456\u043b\u043e. \u0427\u0438\u0441\u0442\u0430 \u043f\u043b\u0430\u043d\u0435\u0442\u0430. \u0421\u043f\u0456\u043b\u044c\u043d\u0435 \u043c\u0430\u0439\u0431\u0443\u0442\u043d\u0454","Strong body. Clean planet. Shared future","\u0421\u0438\u043b\u044c\u043d\u043e\u0435 \u0442\u0435\u043b\u043e. \u0427\u0438\u0441\u0442\u0430\u044f \u043f\u043b\u0430\u043d\u0435\u0442\u0430. \u041e\u0431\u0449\u0435\u0435 \u0431\u0443\u0434\u0443\u0449\u0435\u0435","\u5f37\u5065\u8eab\u9ad4\u3002\u4e7e\u6de8\u5730\u7403\u3002\u5171\u540c\u672a\u4f86"],ecoDetail:["IRON ECO \u2014 \u0435\u043a\u043e\u043b\u043e\u0433\u0456\u0447\u043d\u0438\u0439 \u043d\u0430\u043f\u0440\u044f\u043c\u043e\u043a IRON FORCE, \u0449\u043e \u043f\u043e\u0454\u0434\u043d\u0443\u0454 \u0441\u043f\u043e\u0440\u0442, \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0430\u043b\u044c\u043d\u0435 \u0441\u0442\u0430\u0432\u043b\u0435\u043d\u043d\u044f \u0434\u043e \u043f\u0440\u0438\u0440\u043e\u0434\u0438, \u0435\u043a\u043e\u043b\u043e\u0433\u0456\u0447\u043d\u0456 \u0437\u0430\u0432\u0434\u0430\u043d\u043d\u044f, \u0432\u043e\u043b\u043e\u043d\u0442\u0435\u0440\u0441\u0442\u0432\u043e, \u043a\u043e\u043c\u0430\u043d\u0434\u043d\u0456 \u0456\u043d\u0456\u0446\u0456\u0430\u0442\u0438\u0432\u0438 \u0442\u0430 \u043f\u0435\u0440\u0441\u043e\u043d\u0430\u043b\u044c\u043d\u0438\u0439 \u0432\u043d\u0435\u0441\u043e\u043a \u0443 \u043c\u0430\u0439\u0431\u0443\u0442\u043d\u0454 \u043f\u043b\u0430\u043d\u0435\u0442\u0438","IRON ECO \u2014 the environmental direction of IRON FORCE, combining sport, responsible care for nature, eco tasks, volunteering, team initiatives and a personal contribution to the planet's future","IRON ECO \u2014 \u044d\u043a\u043e\u043b\u043e\u0433\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u043d\u0430\u043f\u0440\u0430\u0432\u043b\u0435\u043d\u0438\u0435 IRON FORCE, \u043e\u0431\u044a\u0435\u0434\u0438\u043d\u044f\u044e\u0449\u0435\u0435 \u0441\u043f\u043e\u0440\u0442, \u043e\u0442\u0432\u0435\u0442\u0441\u0442\u0432\u0435\u043d\u043d\u043e\u0435 \u043e\u0442\u043d\u043e\u0448\u0435\u043d\u0438\u0435 \u043a \u043f\u0440\u0438\u0440\u043e\u0434\u0435, \u044d\u043a\u043e\u043b\u043e\u0433\u0438\u0447\u0435\u0441\u043a\u0438\u0435 \u0437\u0430\u0434\u0430\u043d\u0438\u044f, \u0432\u043e\u043b\u043e\u043d\u0442\u0451\u0440\u0441\u0442\u0432\u043e, \u043a\u043e\u043c\u0430\u043d\u0434\u043d\u044b\u0435 \u0438\u043d\u0438\u0446\u0438\u0430\u0442\u0438\u0432\u044b \u0438 \u043b\u0438\u0447\u043d\u044b\u0439 \u0432\u043a\u043b\u0430\u0434 \u0432 \u0431\u0443\u0434\u0443\u0449\u0435\u0435 \u043f\u043b\u0430\u043d\u0435\u0442\u044b","IRON ECO \u2014 IRON FORCE \u7684\u74b0\u4fdd\u65b9\u5411\uff0c\u7d50\u5408\u904b\u52d5\u3001\u5c0d\u81ea\u7136\u8ca0\u8cac\u7684\u614b\u5ea6\u3001\u74b0\u4fdd\u4efb\u52d9\u3001\u5fd7\u9858\u670d\u52d9\u3001\u5718\u968a\u5021\u8b70\u8207\u500b\u4eba\u5c0d\u5730\u7403\u672a\u4f86\u7684\u8ca2\u737b"],
   zeroSlogan: ["\u0414\u043B\u044F \u0441\u043F\u043E\u0440\u0442\u0443 \u043D\u0435 \u043F\u043E\u0442\u0440\u0456\u0431\u0435\u043D \u0441\u043F\u043E\u0440\u0442\u0437\u0430\u043B. \u041F\u043E\u0442\u0440\u0456\u0431\u043D\u0430 \u0432\u043E\u043B\u044F.", "Sport doesn\u2019t need a gym. It takes willpower.", "\u0414\u043B\u044F \u0441\u043F\u043E\u0440\u0442\u0430 \u043D\u0435 \u043D\u0443\u0436\u0435\u043D \u0441\u043F\u043E\u0440\u0442\u0437\u0430\u043B. \u041D\u0443\u0436\u043D\u0430 \u0432\u043E\u043B\u044F.", "\u904B\u52D5\u4E0D\u5FC5\u4E0A\u5065\u8EAB\u623F\uFF0C\u53EA\u9700\u8981\u610F\u5FD7\u529B\u3002"],
   willSlogan: ["\u041F\u0435\u0440\u0435\u043C\u043E\u0436\u0438 \u0441\u0432\u043E\u0457 \u0437\u0432\u0438\u0447\u043A\u0438. \u0421\u0442\u0430\u043D\u044C \u0441\u0438\u043B\u044C\u043D\u0456\u0448\u0438\u043C \u0437\u0430 \u0441\u0435\u0431\u0435 \u0432\u0447\u043E\u0440\u0430\u0448\u043D\u044C\u043E\u0433\u043E.", "Master your habits. Be stronger than you were yesterday.", "\u041F\u043E\u0431\u0435\u0434\u0438 \u0441\u0432\u043E\u0438 \u043F\u0440\u0438\u0432\u044B\u0447\u043A\u0438. \u0421\u0442\u0430\u043D\u044C \u0441\u0438\u043B\u044C\u043D\u0435\u0435 \u0441\u0435\u0431\u044F \u0432\u0447\u0435\u0440\u0430\u0448\u043D\u0435\u0433\u043E.", "\u638C\u63E1\u4F60\u7684\u7FD2\u6163\uFF0C\u8D85\u8D8A\u6628\u5929\u7684\u81EA\u5DF1\u3002"],
-  androidDetail: ["\u041C\u043E\u0431\u0456\u043B\u044C\u043D\u0438\u0439 \u0437\u0430\u0441\u0442\u043E\u0441\u0443\u043D\u043E\u043A IRON FORCE \u0440\u043E\u0437\u0440\u043E\u0431\u043B\u044F\u0454\u0442\u044C\u0441\u044F \u043E\u043A\u0440\u0435\u043C\u043E.", "The IRON FORCE mobile app is being developed separately.", "\u041C\u043E\u0431\u0438\u043B\u044C\u043D\u043E\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 IRON FORCE \u0440\u0430\u0437\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u043E.", "IRON FORCE \u884C\u52D5\u61C9\u7528\u7A0B\u5F0F\u6B63\u5728\u7368\u7ACB\u958B\u767C\u3002"],
-  androidConcept: ["\u041C\u0430\u043A\u0435\u0442\u0438 \u0456\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u0443 \u0434\u043B\u044F Android", "Android interface mockups", "\u041C\u0430\u043A\u0435\u0442\u044B \u0438\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u0430 \u0434\u043B\u044F Android", "Android \u4ECB\u9762\u6A21\u578B"],
-  androidAlt: ["\u0414\u0432\u0430 \u0441\u043C\u0430\u0440\u0442\u0444\u043E\u043D\u0438 \u0437 \u043A\u043E\u043D\u0446\u0435\u043F\u0442\u0430\u043C\u0438 \u0441\u043F\u043E\u0440\u0442\u0438\u0432\u043D\u043E\u0433\u043E \u043A\u0430\u0431\u0456\u043D\u0435\u0442\u0443 \u0439 \u0436\u0443\u0440\u043D\u0430\u043B\u0443 \u0442\u0440\u0435\u043D\u0443\u0432\u0430\u043D\u044C.", "Two phones showing concepts for the athlete dashboard and training log.", "\u0414\u0432\u0430 \u0441\u043C\u0430\u0440\u0442\u0444\u043E\u043D\u0430 \u0441 \u043A\u043E\u043D\u0446\u0435\u043F\u0442\u0430\u043C\u0438 \u0441\u043F\u043E\u0440\u0442\u0438\u0432\u043D\u043E\u0433\u043E \u043A\u0430\u0431\u0438\u043D\u0435\u0442\u0430 \u0438 \u0436\u0443\u0440\u043D\u0430\u043B\u0430 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043E\u043A.", "\u5169\u90E8\u624B\u6A5F\u5C55\u793A\u904B\u52D5\u54E1\u63A7\u5236\u53F0\u8207\u8A13\u7DF4\u65E5\u8A8C\u6982\u5FF5\u3002"],
+  androidDetail: ["IRON FORCE 1.0.0 для Android — ваші тренування, IRON AI, тренер і кімнати завжди під рукою, у тій самій екосистемі, що й на сайті.", "IRON FORCE 1.0.0 for Android — your workouts, IRON AI, coach and rooms always at hand, in the same ecosystem as the website.", "IRON FORCE 1.0.0 для Android — ваши тренировки, IRON AI, тренер и комнаты всегда под рукой, в той же экосистеме, что и на сайте.", "IRON FORCE 1.0.0 Android 版 — 您的訓練、IRON AI、教練與房間隨身相伴，與網站共用同一生態系統。"],
+  androidConcept: ["Встановлення: завантажте APK, відкрийте файл і дозвольте встановлення з цього джерела, коли Android запитає. Перед встановленням звірте SHA-256 нижче з хешем завантаженого файлу.", "Install: download the APK, open the file and allow installation from this source when Android asks. Before installing, compare the SHA-256 below with the hash of your downloaded file.", "Установка: скачайте APK, откройте файл и разрешите установку из этого источника, если Android спросит. Перед установкой сверьте SHA-256 ниже с хешем скачанного файла.", "安裝：下載 APK 後開啟檔案，並在 Android 詢問時允許從此來源安裝。安裝前請將下方 SHA-256 與下載檔案的雜湊值比對。"],
+  androidAlt: ["Справжній скріншот застосунку IRON FORCE для Android: головний екран зі статистикою тренувань.", "Real screenshot of the IRON FORCE Android app: home screen with training statistics.", "Настоящий скриншот приложения IRON FORCE для Android: главный экран со статистикой тренировок.", "IRON FORCE Android 應用程式的真實螢幕截圖：含訓練統計的主畫面。"],
+  androidReady: ["Доступно для Android", "Available for Android", "Доступно для Android", "Android 版已推出"],
+  androidMeta: ["Версія 1.0.0 · 116 146 039 байт · Android 9.0 або новіша · Реліз 13.12.2026", "Version 1.0.0 · 116,146,039 bytes · Android 9.0 or newer · Released 13.12.2026", "Версия 1.0.0 · 116 146 039 байт · Android 9.0 или новее · Релиз 13.12.2026", "版本 1.0.0 · 116146039 位元組 · Android 9.0 以上 · 發行於 2026年12月13日"],
+  androidDownload: ["Завантажити IRON FORCE APK", "Download IRON FORCE APK", "Скачать IRON FORCE APK", "下載 IRON FORCE APK"],
+  androidInstall: ["Встановлення: завантажте APK, відкрийте файл і дозвольте встановлення з цього джерела, коли Android запитає. Перед встановленням звірте SHA-256 нижче з хешем завантаженого файлу.", "Install: download the APK, open the file and allow installation from this source when Android asks. Before installing, compare the SHA-256 below with the hash of your downloaded file.", "Установка: скачайте APK, откройте файл и разрешите установку из этого источника, если Android спросит. Перед установкой сверьте SHA-256 ниже с хешем скачанного файла.", "安裝：下載 APK 後開啟檔案，並在 Android 詢問時允許從此來源安裝。安裝前請將下方 SHA-256 與下載檔案的雜湊值比對。"],
+  androidSync: ["Один акаунт для сайту й застосунку: увійдіть у застосунку тим самим email і паролем, що й на broadsai.pp.ua. Тренування, програми та профіль синхронізуються в обидва боки, а завершені тренування без мережі потраплять на сервер після підключення.", "One account for the website and the app: sign in with the same email and password as on broadsai.pp.ua. Workouts, programs and your profile sync both ways, and workouts finished offline reach the server after you reconnect.", "Один аккаунт для сайта и приложения: войдите с тем же email и паролем, что на broadsai.pp.ua. Тренировки, программы и профиль синхронизируются в обе стороны, а завершённые без сети тренировки дойдут до сервера после подключения.", "網站與應用程式共用同一帳戶：請使用與 broadsai.pp.ua 相同的電子郵件與密碼登入。訓練、計畫與個人資料雙向同步，離線完成的訓練會在重新連線後上傳至伺服器。"],
+  androidUpdate: ["Перевірка оновлень: нові версії та їхній SHA-256 публікуються на цій сторінці та в релізах GitHub. Порівняйте версію встановленого застосунку з вказаною вище — якщо вийшла новіша, завантажте її та встановіть поверх (дані збережуться).", "Checking for updates: new versions and their SHA-256 are published on this page and in GitHub releases. Compare your installed app version with the one above — if a newer one is out, download it and install over the old one (your data is preserved).", "Проверка обновлений: новые версии и их SHA-256 публикуются на этой странице и в релизах GitHub. Сравните версию установленного приложения с указанной выше — если вышла новее, скачайте её и установите поверх (данные сохранятся).", "檢查更新：新版本及其 SHA-256 會發布於此頁面與 GitHub 發行版。請將已安裝應用程式的版本與上方比對；如有新版，請下載並覆蓋安裝（資料會保留）。"],
+  androidAiAlt: ["Скріншот сторінки IRON AI у застосунку Android.", "Screenshot of the IRON AI page in the Android app.", "Скриншот страницы IRON AI в приложении Android.", "Android 應用程式中 IRON AI 頁面的螢幕截圖。"],
+  androidCoachAlt: ["Скріншот кабінету тренера у застосунку Android.", "Screenshot of the Coach Center in the Android app.", "Скриншот кабинета тренера в приложении Android.", "Android 應用程式中教練中心的螢幕截圖。"],
+  androidRoomAlt: ["Скріншот IRON ROOM у застосунку Android.", "Screenshot of IRON ROOM in the Android app.", "Скриншот IRON ROOM в приложении Android.", "Android 應用程式中 IRON ROOM 的螢幕截圖。"],
   trainingLinks: ["\u0422\u0440\u0435\u043D\u0443\u0432\u0430\u043D\u043D\u044F", "Training", "\u0422\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0438", "\u8A13\u7DF4"],
   legal: ["\u042E\u0440\u0438\u0434\u0438\u0447\u043D\u0430 \u0456\u043D\u0444\u043E\u0440\u043C\u0430\u0446\u0456\u044F", "Legal", "\u042E\u0440\u0438\u0434\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u0438\u043D\u0444\u043E\u0440\u043C\u0430\u0446\u0438\u044F", "\u6CD5\u5F8B\u8CC7\u8A0A"],
   privacy: ["\u041A\u043E\u043D\u0444\u0456\u0434\u0435\u043D\u0446\u0456\u0439\u043D\u0456\u0441\u0442\u044C", "Privacy", "\u041A\u043E\u043D\u0444\u0438\u0434\u0435\u043D\u0446\u0438\u0430\u043B\u044C\u043D\u043E\u0441\u0442\u044C", "\u96B1\u79C1"],
@@ -1289,12 +1299,95 @@ async function exportAccount(db, account) {
   );
 }
 __name(exportAccount, "exportAccount");
+const DELETE_CONFIRM_WORDS = new Set(["DELETE", "ВИДАЛИТИ", "УДАЛИТЬ", "刪除"]);
+async function accountFlags(db, account, adminUserId) {
+  if (!account) return account;
+  const ownerId = typeof adminUserId === "string" ? adminUserId.trim() : "";
+  const isOwner = ownerId !== "" && account.id === ownerId;
+  let isAdmin = isOwner;
+  if (!isAdmin) isAdmin = !!(await db.prepare("SELECT 1 FROM admin_grants WHERE user_id=? AND revoked_at IS NULL AND suspended_at IS NULL").bind(account.id).first().catch(() => null));
+  return { ...account, isOwner, isAdmin };
+}
+__name(accountFlags, "accountFlags");
+async function tombstoned(db, userId) {
+  try {
+    return !!(await db.prepare("SELECT 1 FROM account_deletions WHERE user_id_hash=?").bind(await digest(userId)).first());
+  } catch { return false; }
+}
+__name(tombstoned, "tombstoned");
+const HARD_DELETE_COLUMNS = [
+  ["sessions", "user_id"], ["workouts", "user_id"], ["habits", "user_id"],
+  ["will_relapses", "user_id"], ["will_diary_entries", "user_id"], ["will_goals", "user_id"], ["will_settings", "user_id"],
+  ["coach_profiles", "user_id"], ["athlete_profiles", "user_id"], ["training_plans", "owner_id"],
+  ["plan_assignments", "athlete_id"], ["plan_assignments", "coach_id"],
+  ["community_posts", "author_id"], ["post_reactions", "user_id"], ["post_reports", "reporter_id"],
+  ["community_events", "owner_id"], ["event_entries", "user_id"], ["eco_activities", "user_id"],
+  ["admin_totp_steps", "user_id"], ["admin_totp_secrets", "user_id"], ["account_suspensions", "user_id"],
+  ["mobile_sessions", "user_id"], ["sync_records", "user_id"], ["sync_receipts", "user_id"],
+  ["account_settings", "user_id"], ["account_links", "user_id"], ["nutrition_entries", "user_id"],
+  ["support_requests", "user_id"], ["room_attendance", "user_id"], ["room_coach_consents", "user_id"],
+  ["community_comments", "author_id"], ["comment_reports", "reporter_id"],
+  ["ai_profiles", "user_id"], ["ai_chats", "user_id"], ["ai_messages", "user_id"], ["ai_programs", "user_id"], ["ai_checkins", "user_id"],
+  ["athlete_measurements", "user_id"],
+  ["social_profiles", "user_id"], ["social_follows", "follower_id"], ["social_follows", "followee_id"],
+  ["social_blocks", "blocker_id"], ["social_blocks", "blocked_id"], ["social_saved", "user_id"],
+  ["social_conversations", "user_a"], ["social_conversations", "user_b"], ["social_messages", "sender_id"],
+  ["social_notifications", "user_id"], ["social_notifications", "actor_id"], ["social_reports", "reporter_id"], ["social_prefs", "user_id"],
+  ["arena_events", "owner_id"], ["arena_teams", "captain_id"], ["arena_team_members", "user_id"],
+  ["arena_team_requests", "user_id"], ["arena_team_requests", "created_by"], ["arena_entries", "user_id"],
+  ["arena_results", "user_id"], ["arena_result_history", "user_id"], ["arena_result_history", "actor_id"],
+  ["arena_task_done", "user_id"], ["arena_achievements", "user_id"], ["arena_prefs", "user_id"],
+  ["eco_records", "user_id"], ["eco_record_history", "actor_id"], ["eco_task_progress", "user_id"],
+  ["eco_challenges", "owner_id"], ["eco_challenge_entries", "user_id"], ["eco_challenge_results", "user_id"],
+  ["eco_achievements", "user_id"], ["eco_prefs", "user_id"], ["eco_events", "owner_id"], ["eco_event_entries", "user_id"],
+  ["coach_center_profiles", "user_id"], ["coach_clients", "coach_id"], ["coach_clients", "athlete_id"],
+  ["coach_client_consents", "coach_id"], ["coach_client_consents", "athlete_id"], ["coach_programs", "owner_id"],
+  ["coach_assignments", "coach_id"], ["coach_assignments", "athlete_id"], ["coach_assignment_results", "athlete_id"],
+  ["coach_calendar_events", "coach_id"], ["coach_attendance", "athlete_id"], ["coach_attendance", "coach_id"],
+  ["coach_attendance_history", "coach_id"], ["coach_attendance_history", "athlete_id"], ["coach_attendance_history", "actor_id"],
+  ["coach_reports", "coach_id"], ["coach_reports", "athlete_id"], ["coach_ai_drafts", "coach_id"], ["coach_ai_drafts", "athlete_id"],
+  ["rooms", "owner_id"], ["room_invite_links", "created_by"], ["room_join_requests", "user_id"],
+  ["room_memberships_meta", "user_id"], ["room_members", "user_id"], ["room_blocks", "user_id"], ["room_blocks", "blocked_by"],
+  ["room_materials", "author_id"], ["room_videos", "coach_id"],
+  ["account_birth_dates", "user_id"], ["account_age_changes", "user_id"], ["account_age_changes", "actor_id"],
+  ["junior_invitations", "coach_id"], ["junior_invitations", "guardian_id"], ["junior_groups", "coach_id"],
+  ["junior_programs", "coach_id"], ["junior_observations", "coach_id"],
+  ["admin_grants", "user_id"], ["admin_warnings", "user_id"], ["admin_warnings", "issued_by"],
+  ["admin_restrictions", "user_id"], ["admin_restrictions", "created_by"], ["admin_moderation_cases", "created_by"],
+  ["admin_backups", "recorded_by"]
+];
+async function hardDeleteAccount(db, userId) {
+  await db.prepare("DELETE FROM admin_cabinet_sessions WHERE session_hash IN (SELECT token_hash FROM sessions WHERE user_id=?)").bind(userId).run().catch(() => null);
+  await db.prepare("DELETE FROM mobile_used_refresh WHERE session_id IN (SELECT id FROM mobile_sessions WHERE user_id=?)").bind(userId).run().catch(() => null);
+  await db.prepare("DELETE FROM google_identities WHERE user_id=?").bind(userId).run().catch(() => null);
+  await db.prepare("DELETE FROM google_challenges WHERE user_id=?").bind(userId).run().catch(() => null);
+  const statements = [
+    db.prepare("UPDATE arena_events SET invited_user_id=NULL WHERE invited_user_id=?").bind(userId),
+    db.prepare("UPDATE arena_results SET reviewed_by=NULL WHERE reviewed_by=?").bind(userId),
+    db.prepare("UPDATE eco_challenge_results SET reviewed_by=NULL WHERE reviewed_by=?").bind(userId),
+    db.prepare("UPDATE room_join_requests SET decided_by=NULL WHERE decided_by=?").bind(userId),
+    db.prepare("UPDATE coach_calendar_events SET athlete_id=NULL WHERE athlete_id=?").bind(userId),
+    db.prepare("UPDATE room_audit_log SET actor_id=NULL,target_user_id=NULL WHERE actor_id=? OR target_user_id=?").bind(userId, userId),
+    db.prepare("UPDATE admin_moderation_cases SET assignee_id=NULL,decided_by=NULL WHERE assignee_id=? OR decided_by=?").bind(userId, userId),
+    db.prepare("UPDATE admin_module_flags SET updated_by=NULL WHERE updated_by=?").bind(userId),
+    db.prepare("UPDATE admin_settings SET updated_by=NULL WHERE updated_by=?").bind(userId),
+    db.prepare("UPDATE admin_ai_config SET updated_by=NULL WHERE updated_by=?").bind(userId),
+    db.prepare("UPDATE junior_consent_events SET actor_id=NULL WHERE actor_id=?").bind(userId),
+    db.prepare("DELETE FROM admin_audit WHERE actor_id=? OR target_id=?").bind(userId, userId),
+    db.prepare("DELETE FROM junior_group_members WHERE member_id=? OR member_id IN (SELECT p.id FROM junior_profiles p JOIN junior_invitations i ON i.id=p.id WHERE i.guardian_id=? OR i.coach_id=?)").bind(userId, userId, userId),
+    ...HARD_DELETE_COLUMNS.map(([table, column]) => db.prepare(`DELETE FROM ${table} WHERE ${column}=?`).bind(userId))
+  ];
+  statements.push(db.prepare("DELETE FROM users WHERE id=?").bind(userId));
+  statements.push(db.prepare("INSERT INTO account_deletions(user_id_hash,deleted_at) VALUES (?,?) ON CONFLICT(user_id_hash) DO NOTHING").bind(await digest(userId), Date.now()));
+  await db.batch(statements);
+}
+__name(hardDeleteAccount, "hardDeleteAccount");
 async function accounts({ db, account, path, method, read, tokenHash, adminUserId }) {
   if (!path.startsWith("/api/v1/account/")) return;
   if (!account) return fail("unauthorized", 401);
   if (path === "/api/v1/account/profile" && method === "GET") {
     const settings = await db.prepare("SELECT email_verified_at,searchable FROM account_settings WHERE user_id=?").bind(account.id).first();
-    return json({ account, emailVerified: !!settings?.email_verified_at, searchable: settings?.searchable === 1 });
+    return json({ account: await accountFlags(db, account, adminUserId), emailVerified: !!settings?.email_verified_at, searchable: settings?.searchable === 1 });
   }
   if (path === "/api/v1/account/profile" && method === "PUT") {
     const input = await read(), name = text(input.name);
@@ -1327,11 +1420,18 @@ async function accounts({ db, account, path, method, read, tokenHash, adminUserI
   if (path === "/api/v1/account/delete" && method === "POST") {
     if (account.id === adminUserId?.trim()) return fail("account_protected", 403);
     const input = await read();
-    if (input.confirm !== "DELETE" || !validPassword(input.password)) return fail("invalid", 400);
+    const confirm = typeof input.confirm === "string" ? input.confirm.trim().toUpperCase() : "";
+    if (!DELETE_CONFIRM_WORDS.has(confirm)) return fail("invalid", 400);
+    const now = Date.now();
+    const bucket = await digest(`account-delete:${account.id}`);
+    const budget = await db.prepare(
+      "INSERT INTO auth_budget VALUES (?,1,?) ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN expires_at<=? THEN 1 ELSE MIN(attempts+1,6) END, expires_at=CASE WHEN expires_at<=? THEN excluded.expires_at ELSE expires_at END RETURNING attempts"
+    ).bind(bucket, now + 900000, now, now).first().catch(() => null);
+    if ((budget?.attempts ?? 6) > 5) return json({ error: "rate" }, 429, { "Retry-After": "900" });
     const user = await db.prepare("SELECT salt,password_hash FROM users WHERE id=?").bind(account.id).first();
-    if (!user || !equal(await passwordHash(input.password, user.salt), user.password_hash)) return fail("credentials", 401);
-    const removed = await db.prepare("DELETE FROM users WHERE id=? AND password_hash=? AND NOT EXISTS(SELECT 1 FROM admin_audit WHERE actor_id=users.id)").bind(account.id, user.password_hash).run();
-    return removed.meta.changes ? json({ ok: true }, 200, { "Set-Cookie": "iron_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" }) : fail("account_protected", 403);
+    if (!user || typeof input.password !== "string" || !input.password || !equal(await passwordHash(input.password, user.salt), user.password_hash)) return fail("credentials", 401);
+    await hardDeleteAccount(db, account.id);
+    return json({ ok: true }, 200, { "Set-Cookie": "iron_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
   }
   return fail("missing", 404);
 }
@@ -2775,14 +2875,14 @@ var fail2 = /* @__PURE__ */ __name((error, status) => json2({ error }, status), 
 var sessionCookie = /* @__PURE__ */ __name((token, duration, url) => `iron_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${duration}${["localhost", "127.0.0.1"].includes(url.hostname) && url.protocol === "http:" ? "" : "; Secure"}`, "sessionCookie");
 var field = /* @__PURE__ */ __name((body, key) => typeof body[key] === "string" ? body[key] : "", "field");
 var maxAge = 7 * 86400;
-async function webLogin(db, account, authorizedHash, tokenHash, url, status) {
+async function webLogin(db, account, authorizedHash, tokenHash, url, status, adminUserId) {
   const newToken = hex(crypto.getRandomValues(new Uint8Array(32)));
   const [, createdSession] = await db.batch([
     db.prepare("DELETE FROM sessions WHERE expires_at <= ? OR token_hash = ?").bind(Date.now(), tokenHash),
     db.prepare("INSERT INTO sessions SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM account_suspensions WHERE user_id=?) AND EXISTS (SELECT 1 FROM users WHERE id=? AND password_hash=?)").bind(await digest(newToken), account.id, Date.now() + 1e3 * maxAge, account.id, account.id, authorizedHash)
   ]);
   if (!createdSession.meta.changes) return fail2("credentials", 401);
-  return json2({ account: account }, status, { "Set-Cookie": sessionCookie(newToken, maxAge, url) });
+  return json2({ account: await accountFlags(db, account, adminUserId) }, status, { "Set-Cookie": sessionCookie(newToken, maxAge, url) });
 }
 var worker_default = {
   async fetch(request, { ASSETS, DB, IRON_ADMIN_USER_ID, IRON_ADMIN_TOTP_SECRET, IRON_TOTP_ENCRYPTION_KEY, IRON_AI_LOCAL_KEY, IRON_MODEL, AI, IRON_AI_DAILY_LIMIT, IRON_AI_MODELS, IRON_REQUIRE_VERIFIED_EMAIL, IRON_MAIL_API_KEY, IRON_MAIL_FROM, IRON_PUBLIC_ORIGIN, IRON_MAIL, IRON_GOOGLE, GOOGLE_WEB_CLIENT_ID, IRON_GEMINI, IRON_AI_GEMINI_TRIAL, IRON_AI_GEMINI_DAILY_LIMIT, IRON_AGE_POLICY, IRON_TEEN_AGE_RULES, IRON_JUNIOR }, execution) {
@@ -2925,13 +3025,14 @@ var worker_default = {
           const row = await DB.prepare("SELECT * FROM users WHERE email=? AND NOT EXISTS (SELECT 1 FROM account_suspensions WHERE user_id=users.id) AND NOT EXISTS (SELECT 1 FROM admin_restrictions WHERE user_id=users.id AND expires_at>?)").bind(email, now).first();
           const hash = await passwordHash(password, row?.salt ?? "13d1bf502d1442b13d1bf502d1442b10");
           if (!row || !equal(hash, row.password_hash)) return fail2("credentials", 401);
+          if (await tombstoned(DB, row.id)) { await hardDeleteAccount(DB, row.id).catch(() => null); return fail2("credentials", 401); }
           authorizedHash = row.password_hash;
           const { id, name, role } = row;
           account2 = { id, name, role, email };
         }
         if (requireVerified && !await verification(DB, account2.id)) return fail2("verification_required", 403);
-        if (nativeCredentials) return await mobileLogin(DB, account2, field(input, "device").trim(), authorizedHash);
-        return await webLogin(DB, account2, authorizedHash, tokenHash, url, register ? 201 : 200);
+        if (nativeCredentials) return await mobileLogin(DB, await accountFlags(DB, account2, IRON_ADMIN_USER_ID), field(input, "device").trim(), authorizedHash);
+        return await webLogin(DB, account2, authorizedHash, tokenHash, url, register ? 201 : 200, IRON_ADMIN_USER_ID);
       }
       if (path === "/api/v1/logout" && method === "POST") {
         if (authorization) return fail2("origin", 403);
@@ -2943,6 +3044,10 @@ var worker_default = {
       ).bind(tokenHash, Date.now(), Date.now()).first();
       if (authorization && !account) return fail2("unauthorized", 401);
       if (requireVerified && account && !await verification(DB, account.id)) return fail2("verification_required", 403);
+      if (account && await tombstoned(DB, account.id)) {
+        await hardDeleteAccount(DB, account.id).catch(() => null);
+        return json2({ error: "unauthorized" }, 401, { "Set-Cookie": "iron_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
+      }
       if (googleRoute) {
         const [, platform, action] = googleRoute;
         if (!IRON_GOOGLE || (platform === "web" && !googleWebConfigured)) return fail2("unavailable", 503);
@@ -3009,9 +3114,10 @@ var worker_default = {
           WHERE g.subject=? AND a.email_verified_at IS NOT NULL
           AND NOT EXISTS(SELECT 1 FROM account_suspensions WHERE user_id=u.id)`).bind(identity.subject).first();
         if (!row) return fail2("credentials", 401);
+        if (await tombstoned(DB, row.id)) { await hardDeleteAccount(DB, row.id).catch(() => null); return fail2("credentials", 401); }
         const { password_hash: authorizedHash, ...linkedAccount } = row;
-        if (platform === "mobile") return await mobileLogin(DB, linkedAccount, device, authorizedHash);
-        return await webLogin(DB, linkedAccount, authorizedHash, tokenHash, url, 200);
+        if (platform === "mobile") return await mobileLogin(DB, await accountFlags(DB, linkedAccount, IRON_ADMIN_USER_ID), device, authorizedHash);
+        return await webLogin(DB, linkedAccount, authorizedHash, tokenHash, url, 200, IRON_ADMIN_USER_ID);
       }
       if (path === "/api/v1/auth/devices" || path.startsWith("/api/v1/auth/devices/")) {
         return account ? await mobileDevices(DB, account, path, method) : fail2("unauthorized", 401);
@@ -3057,12 +3163,12 @@ var worker_default = {
           }
         }
       } catch {}
-      const context = { db: DB, account: account || null, path, method, read: body, tokenHash, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, totpEncryptionKey: IRON_TOTP_ENCRYPTION_KEY, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: effectiveCloudAI, cloudAIDailyLimit: effectiveAiLimit, aiModels: IRON_AI_MODELS, geminiTrial: !requireAge && IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT, mail };
+      const context = { db: DB, account: account || null, path, method, read: body, tokenHash, authorization, adminUserId: IRON_ADMIN_USER_ID, totpSecret: IRON_ADMIN_TOTP_SECRET, totpEncryptionKey: IRON_TOTP_ENCRYPTION_KEY, localModelKey: IRON_AI_LOCAL_KEY, modelGateway: IRON_MODEL, cloudAI: effectiveCloudAI, cloudAIDailyLimit: effectiveAiLimit, aiModels: IRON_AI_MODELS, geminiTrial: !requireAge && IRON_AI_GEMINI_TRIAL === "1" ? IRON_GEMINI : null, geminiDailyLimit: IRON_AI_GEMINI_DAILY_LIMIT, mail };
       const juniorResponse = await juniorRoute(context, { enabled: juniorEnabled, required: requireAge });
       if (juniorResponse) return juniorResponse;
       const moduleResponse = await accounts(context) ?? catalog(url, method) ?? await sync(context, url) ?? await diary(context, url) ?? await willCabinet(context, url) ?? await level(context) ?? await training(context) ?? await ironAi(context) ?? await roomOperations(context) ?? await communityInteraction(context) ?? await socialRoute(context, url) ?? await arenaRoute(context, url) ?? await ecoRoute(context, url) ?? await roomCenterRoute(context, url) ?? await coachRoute(context, url) ?? await community(context, url) ?? await adminCenterRoute(context, url) ?? await admin(context);
       if (moduleResponse) return moduleResponse;
-      if (path === "/api/v1/me" && method === "GET") return json2({ account: account || null });
+      if (path === "/api/v1/me" && method === "GET") return json2({ account: account ? await accountFlags(DB, account, IRON_ADMIN_USER_ID) : null });
       if (path === "/api/v1/workouts" && ["GET", "POST"].includes(method)) {
         if (!account) return fail2("unauthorized", 401);
         if (method === "GET") {
@@ -3229,3 +3335,4 @@ export {
   worker_default as default
 };
 //# sourceMappingURL=worker.js.map
+

@@ -6880,7 +6880,7 @@
     },
     "/account/delete": {
       "post": {
-        "summary": "Видалити акаунт після повторної перевірки пароля",
+        "summary": "Остаточне (hard) видалення акаунта: пароль + локалізоване слово підтвердження; повний каскад усіх модулів, відкликання сесій і токенів, tombstone для replay після restore бекапу. OWNER: 403 account_protected",
         "security": [
           {
             "cookieSession": []
@@ -6947,7 +6947,14 @@
                 "type": "object",
                 "properties": {
                   "confirm": {
-                    "const": "DELETE"
+                    "type": "string",
+                    "enum": [
+                      "DELETE",
+                      "ВИДАЛИТИ",
+                      "УДАЛИТЬ",
+                      "刪除"
+                    ],
+                    "description": "Підтвердження видалення в локалізації інтерфейсу; сервер порівнює після trim+toUpperCase"
                   },
                   "password": {
                     "type": "string",
@@ -11841,6 +11848,17 @@
     "/admin/cabinet/admins/{userId}": {
       "put": {
         "summary": "ADMIN CENTER: права / тимчасове призупинення (лише OWNER)",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "security": [
           {
             "cookieSession": []
@@ -11955,6 +11973,17 @@
       },
       "delete": {
         "summary": "ADMIN CENTER: відкликати доступ адміністратора (лише OWNER)",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "security": [
           {
             "cookieSession": []
@@ -12399,6 +12428,14 @@
               "athlete",
               "coach"
             ]
+          },
+          "isOwner": {
+            "type": "boolean",
+            "description": "true only for the platform OWNER resolved server-side from IRON_ADMIN_USER_ID; web clients redirect OWNER to ADMIN CENTER"
+          },
+          "isAdmin": {
+            "type": "boolean",
+            "description": "true for OWNER or an active (not suspended/revoked) delegated admin grant"
           }
         }
       },

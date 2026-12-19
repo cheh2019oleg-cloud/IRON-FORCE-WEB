@@ -162,7 +162,20 @@ async function notify(db, recipient, actor, targetType, targetId, now) {
 }
 
 export async function adminCenterRoute(context, url) {
-  const { db, account, path, method, read, tokenHash, adminUserId } = context;
+  const { db, account, path, method, read, adminUserId } = context;
+  // Mobile clients authenticate with a Bearer access token instead of the
+  // iron_session cookie, so tokenHash is null for them. Cabinet sessions are
+  // keyed by sha256 of the bearer token in that case (same digest the Worker
+  // uses for cookie tokens); rotation of the access token ends the cabinet
+  // session and the administrator unlocks again.
+  let tokenHash = context.tokenHash ?? null;
+  if (!tokenHash) {
+    const bearer = /^Bearer (if_a_[a-f0-9]{64})$/i.exec(context.authorization ?? "")?.[1];
+    if (bearer) {
+      const bits = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(bearer));
+      tokenHash = [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+  }
   const base = "/api/v1/admin/cabinet";
   if (!path.startsWith(`${base}/`)) return null;
   const admin = await resolveAdmin(db, account, adminUserId);

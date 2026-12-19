@@ -20,7 +20,7 @@ type LocaleReact = {
 
 type Icon = ComponentType<{ size?: number; className?: string }>;
 type RoundIcon = ComponentType<{ size: number }>;
-type Account = { id: string; role: string } | null;
+type Account = { id: string; role: string; isOwner?: boolean; isAdmin?: boolean } | null;
 type Api = (path: string, method?: string, body?: object) => Promise<unknown>;
 
 export type ModuleKey = "ai" | "athlete" | "coach" | "room" | "social" | "arena" | "eco" | "zero" | "will" | "junior" | "admin";
@@ -67,14 +67,22 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
   const meta = modules.find((item) => item.key === mod) ?? modules[0];
   const rootRef = react.useRef<HTMLDivElement>(null);
   const [isAdmin, setIsAdmin] = react.useState(false);
+  const [accessRole, setAccessRole] = react.useState<string | null>(null);
 
   react.useEffect(() => {
-    if (!account?.id) { setIsAdmin(false); return; }
+    if (!account?.id) { setIsAdmin(false); setAccessRole(null); return; }
     let alive = true;
-    void api("admin/cabinet/access").then((r: any) => { if (alive) setIsAdmin(!!r?.role); }).catch(() => { if (alive) setIsAdmin(false); });
+    void api("admin/cabinet/access").then((r: any) => { if (alive) { setIsAdmin(!!r?.role); setAccessRole(typeof r?.role === "string" ? r.role : null); } }).catch(() => { if (alive) { setIsAdmin(false); setAccessRole(null); } });
     return () => { alive = false; };
     // eslint-disable-next-line
   }, [account?.id]);
+
+  const isOwner = account?.isOwner === true || accessRole === "owner";
+
+  react.useEffect(() => {
+    if (mod === null && account?.id && isOwner) navigate("/admin");
+    // eslint-disable-next-line
+  }, [mod, account?.id, isOwner]);
 
   react.useEffect(() => {
     if (!mod || mod === "zero") return;
@@ -112,7 +120,9 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
 
   const navLinks = [
     el("a", { key: "home", href: "/", onClick: (event: { preventDefault: () => void }) => go(event, "/") }, t("home")),
-    ...(account ? [el("a", { key: "dashboard", href: "/dashboard", onClick: (event: { preventDefault: () => void }) => go(event, "/dashboard") }, t("account"))] : []),
+    ...(account ? [isOwner
+      ? el("a", { key: "admin-center", href: "/admin", onClick: (event: { preventDefault: () => void }) => go(event, "/admin") }, "ADMIN CENTER")
+      : el("a", { key: "dashboard", href: "/dashboard", onClick: (event: { preventDefault: () => void }) => go(event, "/dashboard") }, t("account"))] : []),
     ...modules.filter((item) => item.key !== "admin" || isAdmin).map((item) => el("a", {
       key: item.key,
       href: item.path,
@@ -127,9 +137,11 @@ export function ModulePage({ react, t, locale, mod, account, api, navigate, open
 
   const cta = mod === "zero"
     ? null
-    : account
-      ? el("button", { key: "cta", className: "button primary", onClick: scrollToTarget }, t("account"))
-      : el("button", { key: "cta", className: "button primary", onClick: () => openAuth(mod === "coach" ? "coach" : "athlete", meta.targets[0]) }, t("join"));
+    : account && isOwner
+      ? el("a", { key: "cta", className: "button primary", href: "/admin", onClick: (event: { preventDefault: () => void }) => go(event, "/admin") }, "ADMIN CENTER")
+      : account
+        ? el("button", { key: "cta", className: "button primary", onClick: scrollToTarget }, t("account"))
+        : el("button", { key: "cta", className: "button primary", onClick: () => openAuth(mod === "coach" ? "coach" : "athlete", meta.targets[0]) }, t("join"));
 
   return el("article", { id: mod === "room" ? "community" : mod, className: "module-page", "data-module": mod },
     el("div", { className: "module-hero" },
@@ -304,15 +316,25 @@ export function PlatformCards({ react, t, role, navigate, icons }: PlatformCards
         link("/junior"),
       ),
     ),
-    el("article", { id: "android", className: "eco-split android-banner" },
+    el("article", { id: "android", className: "eco-split android-banner android-final" },
       el("div", { className: "eco-editorial" },
-        state("development"),
+        state("androidReady"),
         emblem(icons.android),
         el("h3", null, "IRON FORCE", el("br"), "ANDROID"),
         el("p", null, t("androidDetail")),
-        el("small", null, t("androidConcept")),
+        el("p", { className: "android-meta" }, t("androidMeta")),
+        el("a", { className: "button primary android-download", href: "https://github.com/cheh2019oleg-cloud/IRON-FORCE-DOWNLOAD/releases/download/v1.0.0/IRON_FORCE_1.0.0.apk", download: "IRON_FORCE_1.0.0.apk" }, t("androidDownload")),
+        el("small", { className: "android-sha" }, "SHA-256: 3CE9FB2AD823C83F9D35DA5016EBBD96A9DC8E779365E0515E9438ACB99D501B"),
+        el("p", null, t("androidInstall")),
+        el("p", null, t("androidSync")),
+        el("small", null, t("androidUpdate")),
       ),
-      el("img", { src: base + "android.webp", alt: t("androidAlt"), loading: "lazy" }),
+      el("div", { className: "android-shots" },
+        el("img", { src: base + "android-home.webp", alt: t("androidAlt"), loading: "lazy" }),
+        el("img", { src: base + "android-ai.webp", alt: t("androidAiAlt"), loading: "lazy" }),
+        el("img", { src: base + "android-coach.webp", alt: t("androidCoachAlt"), loading: "lazy" }),
+        el("img", { src: base + "android-room.webp", alt: t("androidRoomAlt"), loading: "lazy" }),
+      ),
     ),
     el("article", { id: "social", className: "eco-immersive social-banner" },
       el("img", { src: base + "social.webp", alt: "", loading: "lazy" }),
