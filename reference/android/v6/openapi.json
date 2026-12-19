@@ -3,7 +3,7 @@
   "info": {
     "title": "IRON FORCE API",
     "version": "0.6.0",
-    "description": "Пакет інтеграції V6, звірений з Cloudflare Worker 9dad3c31-eaa1-48a2-ad43-8cd5afee84bf. REST /api/v1, протокол Sync V2."
+    "description": "Пакет інтеграції V6, звірений з Cloudflare Worker 9dad3c31-eaa1-48a2-ad43-8cd5afee84bf. REST /api/v1, протокол Sync V2. FINAL STABILIZATION 1.0.0: durationSec timed workout sets (REST + Sync V2), granular ADMIN CENTER permission model with per-section keys, per-admin TOTP enrollment and must-change-password gate, and IRON VIDEO ROOM YouTube-Unlisted metadata endpoints (/room-center/rooms/{roomId}/videos)."
   },
   "servers": [
     {
@@ -5734,115 +5734,6 @@
         ]
       }
     },
-    "/catalog/anatomy": {
-      "get": {
-        "summary": "Ділянки схематичної анатомічної моделі та вправи",
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "Успіх",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "locale": {
-                      "type": "string",
-                      "enum": [
-                        "uk",
-                        "en",
-                        "ru",
-                        "zh-Hant"
-                      ]
-                    },
-                    "detail": {
-                      "const": "schematic"
-                    },
-                    "groups": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "enum": [
-                              "chest",
-                              "back",
-                              "shoulders",
-                              "arms",
-                              "core",
-                              "glutes",
-                              "quads",
-                              "hamstrings",
-                              "calves"
-                            ]
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "exerciseIds": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "exerciseIds"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "locale",
-                    "detail",
-                    "groups"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Некоректний запит",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Внутрішня помилка",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "locale",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "uk",
-                "en",
-                "ru",
-                "zh-Hant"
-              ]
-            }
-          }
-        ]
-      }
-    },
     "/catalog/zero-equipment": {
       "get": {
         "summary": "Основне колове тренування без обладнання",
@@ -6989,7 +6880,7 @@
     },
     "/account/delete": {
       "post": {
-        "summary": "Видалити акаунт після повторної перевірки пароля",
+        "summary": "Остаточне (hard) видалення акаунта: пароль + локалізоване слово підтвердження; повний каскад усіх модулів, відкликання сесій і токенів, tombstone для replay після restore бекапу. OWNER: 403 account_protected",
         "security": [
           {
             "cookieSession": []
@@ -7056,7 +6947,14 @@
                 "type": "object",
                 "properties": {
                   "confirm": {
-                    "const": "DELETE"
+                    "type": "string",
+                    "enum": [
+                      "DELETE",
+                      "ВИДАЛИТИ",
+                      "УДАЛИТЬ",
+                      "刪除"
+                    ],
+                    "description": "Підтвердження видалення в локалізації інтерфейсу; сервер порівнює після trim+toUpperCase"
                   },
                   "password": {
                     "type": "string",
@@ -7286,18 +7184,23 @@
                   },
                   "reps": {
                     "type": "integer",
-                    "minimum": 1,
+                    "minimum": 0,
                     "maximum": 200
                   },
                   "weightGrams": {
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 1000000
+                  },
+                  "durationSec": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3600,
+                    "description": "Timed set duration in seconds. Send durationSec instead of reps (reps must be 0 or omitted); a set carries either reps (1-200) or durationSec (1-3600), never both."
                   }
                 },
                 "required": [
                   "exerciseId",
-                  "reps",
                   "weightGrams"
                 ]
               }
@@ -7314,7 +7217,8 @@
               "format": "uuid"
             }
           }
-        ]
+        ],
+        "description": "FINAL STABILIZATION 1.0.0: timed exercises use durationSec (1-3600) with reps=0; repetition sets use reps (1-200)."
       },
       "get": {
         "summary": "Підходи тренування",
@@ -7348,13 +7252,18 @@
                           },
                           "reps": {
                             "type": "integer",
-                            "minimum": 1,
+                            "minimum": 0,
                             "maximum": 200
                           },
                           "weight_grams": {
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 1000000
+                          },
+                          "duration_sec": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 3600
                           }
                         },
                         "required": [
@@ -9184,6 +9093,11 @@
                           "recorded_sets": {
                             "type": "integer",
                             "minimum": 0
+                          },
+                          "max_duration_sec": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 3600
                           }
                         },
                         "required": [
@@ -10628,6 +10542,1847 @@
           }
         ]
       }
+    },
+    "/room-center/rooms/{roomId}/videos": {
+      "get": {
+        "summary": "Відеокімната: список відео команди (лише чинні учасники)",
+        "description": "YouTube Unlisted metadata only; no video files are stored. Client embeds via https://www.youtube-nocookie.com/embed/{youtubeId} after a user action. Non-members receive 404.",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "videos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "coachId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "coachName": {
+                            "type": "string"
+                          },
+                          "youtubeId": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{11}$"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "durationSec": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 86400
+                          },
+                          "pinned": {
+                            "type": "integer",
+                            "enum": [
+                              0,
+                              1
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "integer"
+                          },
+                          "updatedAt": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "coachId",
+                          "coachName",
+                          "youtubeId",
+                          "title",
+                          "description",
+                          "category",
+                          "durationSec",
+                          "pinned",
+                          "createdAt",
+                          "updatedAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "videos"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Додати відео (власник кімнати або тренер кімнати)",
+        "description": "Server validates caller is room owner/coach and parses the YouTube id from watch/youtu.be/Shorts/embed/nocookie URLs or a bare id. Note: Unlisted is not private storage; anyone with the original YouTube link can watch outside IRON FORCE.",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "youtubeUrl": {
+                    "type": "string",
+                    "description": "youtube.com watch/shorts/embed/live, youtu.be, youtube-nocookie embed, or a bare 11-char video id. Arbitrary HTML/iframe is rejected."
+                  },
+                  "youtubeId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{11}$"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "category": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "durationSec": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 86400
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "title"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Створено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "videoId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "youtubeId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "videoId",
+                    "youtubeId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/room-center/rooms/{roomId}/videos/{videoId}": {
+      "put": {
+        "summary": "Редагувати відео / закріпити (власник або тренер кімнати)",
+        "description": "Partial update: any subset of youtubeUrl/youtubeId, title, description, category, durationSec, pinned. Deleting here removes only IRON FORCE metadata, never the YouTube original.",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "videoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "youtubeUrl": {
+                    "type": "string",
+                    "description": "youtube.com watch/shorts/embed/live, youtu.be, youtube-nocookie embed, or a bare 11-char video id. Arbitrary HTML/iframe is rejected."
+                  },
+                  "youtubeId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{11}$"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "category": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "durationSec": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 86400
+                  },
+                  "pinned": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Видалити відео з IRON ROOM (лише метадані)",
+        "description": "Hard-deletes the room_videos row; the video on the coach's YouTube channel is not touched.",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roomId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "videoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cabinet/access": {
+      "get": {
+        "summary": "ADMIN CENTER: поточна роль і права",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "FINAL STABILIZATION 1.0.0: authorization is OWNER (implicit all permissions) or a delegated admin_grants entry with an explicit permissions list (default: none). Keys: dashboard.view, users.view/edit, coaches.view, rooms.view/edit, junior.view/edit, moderation.view/edit, support.view/edit, arena.view/edit, eco.view/edit, ai.view/edit, modules.view/edit, catalogs.view, analytics.view, infra.view, mail.view/edit, security.view, grants.view/edit, audit.view, backups.view/edit, settings.view/edit. GET requires *.view, mutations require *.edit; grant mutations are OWNER-only. Cabinet sessions are separate from legacy TOTP admin sessions. If account_settings.must_change_password=1 every endpoint except access/change-password returns 403 password_change_required."
+      }
+    },
+    "/admin/cabinet/unlock-password": {
+      "post": {
+        "summary": "ADMIN CENTER: розблокування (пароль + TOTP-код)",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "password": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "pattern": "^[0-9]{6}$",
+                      "description": "Required when the administrator has a TOTP secret enrolled (OWNER env secret or own enrolled secret); replay-protected."
+                    }
+                  },
+                  "required": [
+                    "password"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Creates a 15-minute admin_cabinet_sessions row only; never satisfies legacy admin() endpoints.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$",
+                    "description": "Required when the administrator has a TOTP secret enrolled (OWNER env secret or own enrolled secret); replay-protected."
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cabinet/change-password": {
+      "post": {
+        "summary": "ADMIN CENTER: зміна власного пароля",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "currentPassword": {
+                      "type": "string"
+                    },
+                    "newPassword": {
+                      "type": "string",
+                      "minLength": 8,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "currentPassword",
+                    "newPassword"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Clears must_change_password and ends admin cabinet sessions.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "currentPassword": {
+                    "type": "string"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "currentPassword",
+                  "newPassword"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cabinet/profile": {
+      "get": {
+        "summary": "ADMIN CENTER: мій профіль і безпека",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "FINAL STABILIZATION 1.0.0: authorization is OWNER (implicit all permissions) or a delegated admin_grants entry with an explicit permissions list (default: none). Keys: dashboard.view, users.view/edit, coaches.view, rooms.view/edit, junior.view/edit, moderation.view/edit, support.view/edit, arena.view/edit, eco.view/edit, ai.view/edit, modules.view/edit, catalogs.view, analytics.view, infra.view, mail.view/edit, security.view, grants.view/edit, audit.view, backups.view/edit, settings.view/edit. GET requires *.view, mutations require *.edit; grant mutations are OWNER-only. Cabinet sessions are separate from legacy TOTP admin sessions. If account_settings.must_change_password=1 every endpoint except access/change-password returns 403 password_change_required."
+      }
+    },
+    "/admin/cabinet/totp/status": {
+      "get": {
+        "summary": "ADMIN CENTER: стан TOTP",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cabinet/totp/enroll/start": {
+      "post": {
+        "summary": "ADMIN CENTER: початок підключення TOTP",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Delegated admins only; OWNER uses the env authenticator secret. Secret is returned once and stored AES-GCM encrypted (IRON_TOTP_ENCRYPTION_KEY). 503 totp_unavailable when the encryption key is not configured.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cabinet/totp/enroll/confirm": {
+      "post": {
+        "summary": "ADMIN CENTER: підтвердження TOTP",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "pattern": "^[0-9]{6}$"
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cabinet/totp/disable": {
+      "post": {
+        "summary": "ADMIN CENTER: вимкнення TOTP",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "pattern": "^[0-9]{6}$"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cabinet/admins": {
+      "get": {
+        "summary": "ADMIN CENTER: список адміністраторів і прав",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "FINAL STABILIZATION 1.0.0: authorization is OWNER (implicit all permissions) or a delegated admin_grants entry with an explicit permissions list (default: none). Keys: dashboard.view, users.view/edit, coaches.view, rooms.view/edit, junior.view/edit, moderation.view/edit, support.view/edit, arena.view/edit, eco.view/edit, ai.view/edit, modules.view/edit, catalogs.view, analytics.view, infra.view, mail.view/edit, security.view, grants.view/edit, audit.view, backups.view/edit, settings.view/edit. GET requires *.view, mutations require *.edit; grant mutations are OWNER-only. Cabinet sessions are separate from legacy TOTP admin sessions. If account_settings.must_change_password=1 every endpoint except access/change-password returns 403 password_change_required."
+      },
+      "post": {
+        "summary": "ADMIN CENTER: призначити адміністратора (лише OWNER)",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "userId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "moderator",
+                        "support",
+                        "junior_operator",
+                        "observer"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Explicit permission keys; defaults to [] (no rights) when omitted."
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "userId"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "OWNER-only. Assigning the OWNER account is rejected with account_protected 403. Existing active grant -> 409 grant_exists (use PUT).",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "moderator",
+                      "support",
+                      "junior_operator",
+                      "observer"
+                    ]
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Explicit permission keys; defaults to [] (no rights) when omitted."
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "userId"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cabinet/admins/{userId}": {
+      "put": {
+        "summary": "ADMIN CENTER: права / тимчасове призупинення (лише OWNER)",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "moderator",
+                        "support",
+                        "junior_operator",
+                        "observer"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "suspended": {
+                      "type": "boolean",
+                      "description": "true sets suspended_at and kills admin sessions; false restores access without revoking the grant."
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "OWNER-only; OWNER account is protected (account_protected).",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "moderator",
+                      "support",
+                      "junior_operator",
+                      "observer"
+                    ]
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "suspended": {
+                    "type": "boolean",
+                    "description": "true sets suspended_at and kills admin sessions; false restores access without revoking the grant."
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "ADMIN CENTER: відкликати доступ адміністратора (лише OWNER)",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Sets revoked_at and kills admin sessions."
+      }
+    },
+    "/admin/cabinet/admins/candidates": {
+      "get": {
+        "summary": "ADMIN CENTER: кандидати в адміністратори",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Query: ?q=<name-or-email fragment, min 2 chars>.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/admin/cabinet/grants": {
+      "get": {
+        "summary": "ADMIN CENTER: делеговані гранти (legacy)",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires grants.view. Includes parsed permissions and suspended flag."
+      },
+      "post": {
+        "summary": "ADMIN CENTER: видати грант (legacy, лише OWNER)",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "userId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "admin",
+                        "moderator",
+                        "support",
+                        "junior_operator",
+                        "observer"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "When omitted, the role preset is stored (legacy compatibility)."
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "userId",
+                    "role"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "moderator",
+                      "support",
+                      "junior_operator",
+                      "observer"
+                    ]
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "When omitted, the role preset is stored (legacy compatibility)."
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "userId",
+                  "role"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/cabinet/audit": {
+      "get": {
+        "summary": "ADMIN CENTER: журнал аудиту",
+        "security": [
+          {
+            "cookieSession": []
+          },
+          {
+            "androidBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успіх",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Помилка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Requires audit.view, or ?actor=me for own activity only (no audit.view needed).",
+        "parameters": [
+          {
+            "name": "actor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "me"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -10673,6 +12428,14 @@
               "athlete",
               "coach"
             ]
+          },
+          "isOwner": {
+            "type": "boolean",
+            "description": "true only for the platform OWNER resolved server-side from IRON_ADMIN_USER_ID; web clients redirect OWNER to ADMIN CENTER"
+          },
+          "isAdmin": {
+            "type": "boolean",
+            "description": "true for OWNER or an active (not suspended/revoked) delegated admin grant"
           }
         }
       },
@@ -11661,7 +13424,7 @@
                   },
                   "reps": {
                     "type": "integer",
-                    "minimum": 1,
+                    "minimum": 0,
                     "maximum": 200
                   },
                   "weightGrams": {
@@ -11672,6 +13435,12 @@
                   "createdAt": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "durationSec": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "description": "Timed set duration in seconds; durationSec>0 requires reps=0 or omitted, otherwise reps is required (1-200)."
                   }
                 },
                 "required": [
@@ -12504,19 +14273,24 @@
                   },
                   "reps": {
                     "type": "integer",
-                    "minimum": 1,
+                    "minimum": 0,
                     "maximum": 200
                   },
                   "weightGrams": {
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 1000000
+                  },
+                  "durationSec": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "description": "Timed set duration in seconds; durationSec>0 requires reps=0 or omitted, otherwise reps is required (1-200)."
                   }
                 },
                 "required": [
                   "workoutId",
                   "exerciseId",
-                  "reps",
                   "weightGrams"
                 ]
               },

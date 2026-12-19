@@ -12,8 +12,8 @@ class ContractTest(unittest.TestCase):
     def test_v6(self):
         spec = json.loads((ROOT / "reference/android/v6/openapi.json").read_text())
         operations = {"get", "post", "put", "delete"}
-        self.assertEqual(len(spec["paths"]), 84)
-        self.assertEqual(sum(len(set(items) & operations) for items in spec["paths"].values()), 110)
+        self.assertEqual(len(spec["paths"]), 98)
+        self.assertEqual(sum(len(set(items) & operations) for items in spec["paths"].values()), 129)
         for path, items in spec["paths"].items():
             for method in set(items) & operations:
                 operation = items[method]

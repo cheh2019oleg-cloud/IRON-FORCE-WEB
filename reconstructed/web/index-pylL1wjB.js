@@ -14980,12 +14980,7 @@ var et = w($e),
       `Персональные спортивные рекомендации с учётом твоих целей.`,
       `依據你的目標提供個人化運動建議。`,
     ],
-    anatomy: [
-      `Анатомія руху та робота м’язів у вправах.`,
-      `The anatomy of movement and muscle engagement.`,
-      `Анатомия движения и работа мышц в упражнениях.`,
-      `探索動作解剖與訓練中的肌肉運作。`,
-    ],
+
     log: [
       `Записуй тренування та відстежуй їх тривалість.`,
       `Log your workouts and track training time.`,
@@ -15005,17 +15000,24 @@ var et = w($e),
       `私人教練社群。`,
     ],
     social: [
-      `Зв’язки та обмін досвідом між спортсменами.`,
-      `Connections and knowledge sharing between athletes.`,
-      `Связи и обмен опытом между спортсменами.`,
-      `運動員之間的交流與經驗分享。`,
+      `IRON SOCIAL — спортивна соціальна мережа для спортсменів і тренерів. Спілкування, спортивні публікації, досягнення, пошук однодумців, персональні повідомлення та розвиток спортивної спільноти`,
+      `IRON SOCIAL — a sports social network for athletes and coaches. Communication, sports posts, achievements, finding like-minded people, personal messages and a growing sports community.`,
+      `IRON SOCIAL — спортивная социальная сеть для спортсменов и тренеров. Общение, спортивные публикации, достижения, поиск единомышленников, личные сообщения и развитие спортивного сообщества`,
+      `IRON SOCIAL — 體育社交網路，連結運動員與教練。溝通、體育貼文、成就、尋找志同道合者、個人訊息與體育社群發展`,
     ],
-    arenaText: [
-      `Події та спортивні виклики.`,
-      `Sporting events and challenges.`,
-      `События и спортивные вызовы.`,
-      `體育活動與挑戰。`,
+    socialFull: [
+      `Повноцінна спортивна соціальна мережа`,
+      `Full sports social network`,
+      `Полноценная спортивная социальная сеть`,
+      `完整的體育社交網路`,
     ],
+    socialSlogan: [
+      `Твоя сила об’єднує`,
+      `Your strength unites`,
+      `Твоя сила объединяет`,
+      `你的力量凝聚人心`,
+    ],
+    arenaFull:["Повноцінна спортивна змагальна платформа","Full sports competition platform","Полноценная спортивная соревновательная платформа","完整體育競賽平台"],arenaSlogan:["Твоя сила. Твої правила. Твоя перемога","Your strength. Your rules. Your victory","Твоя сила. Твои правила. Твоя победа","你的力量。你的規則。你的勝利"],arenaText:["IRON ARENA — спортивні змагання, турніри, марафони, індивідуальні та командні виклики. Бери участь, підтверджуй результати, встановлюй рекорди та здобувай спортивні досягнення","IRON ARENA — sports competitions, tournaments, marathons, individual and team challenges. Take part, verify results, set records and earn sports achievements","IRON ARENA — спортивные соревнования, турниры, марафоны, индивидуальные и командные вызовы. Участвуй, подтверждай результаты, устанавливай рекорды и получай спортивные достижения","IRON ARENA — 體育競賽、錦標賽、馬拉松、個人與團體挑戰。參與、驗證成績、創下紀錄並獲得體育成就"],
     ecoText: [
       `Спортивні ініціативи для довкілля.`,
       `Sports initiatives for the environment.`,
@@ -15241,18 +15243,8 @@ var et = w($e),
       `Персональный AI-тренер для планирования нагрузки и анализа прогресса.`,
       `個人 AI 教練，協助規劃訓練負荷並檢視進度。`,
     ],
-    anatomyAlt: [
-      `Повнофігурна анатомічна скульптура з виділеними групами м’язів.`,
-      `Full-body anatomy sculpture with highlighted muscle groups.`,
-      `Полнофигурная анатомическая скульптура с выделенными группами мышц.`,
-      `標示肌群的全身解剖雕塑。`,
-    ],
-    anatomyConcept: [
-      `Концепт візуалізації`,
-      `Visualization concept`,
-      `Концепт визуализации`,
-      `視覺概念`,
-    ],
+
+
     athleteDetail: [
       `Ведіть журнал тренувань і переглядайте тривалість та динаміку занять в особистому кабінеті.`,
       `Log workouts and follow training time and trends in your dashboard.`,
@@ -15260,25 +15252,10 @@ var et = w($e),
       `在個人控制台記錄訓練、查看運動時間與趨勢。`,
     ],
     sample: [`Приклад`, `Example`, `Пример`, `範例`],
-    coachDetail: [
-      `Заповніть профіль тренера та запросіть свою команду до приватної кімнати.`,
-      `Set up your coach profile and invite your team to a private room.`,
-      `Заполните профиль тренера и пригласите команду в закрытую комнату.`,
-      `建立教練個人資料，並邀請團隊加入私人房間。`,
-    ],
-    roomDetail: [
-      `Створіть приватну кімнату зі своєю назвою та описом. Учасники долучаються за кодом.`,
-      `Create a private room with your own name and description. Members join with a code.`,
-      `Создайте закрытую комнату со своим названием и описанием. Участники присоединяются по коду.`,
-      `以自訂名稱與介紹建立私人房間，成員可用代碼加入。`,
-    ],
+    coachFull:[`Повноцінний професійний кабінет тренера`,`Full professional coach cabinet`,`Полноценный профессиональный кабинет тренера`,`完整專業教練室`],coachSlogan:[`Твій досвід. Їхня сила. Спільна перемога`,`Your experience. Their strength. Shared victory`,`Твой опыт. Их сила. Общая победа`,`你的經驗。他們的力量。共同的勝利`],juniorFull:[`Захищена платформа фізичного розвитку дітей та підлітків`,`A safe physical development platform for children and teenagers`,`Защищённая платформа физического развития детей и подростков`,`兒童與青少年安全身體發展平台`],juniorSlogan:[`Маленькі кроки. Велика сила. Здорове майбутнє`,`Small steps. Great strength. A healthy future`,`Маленькие шаги. Большая сила. Здоровое будущее`,`小步邁進，強大力量，健康未來`],adminFull:[`Центр управління платформою для власника та уповноважених адміністраторів`,`Platform control center for the owner and authorized administrators`,`Центр управления платформой для владельца и уполномоченных администраторов`,`平台擁有者與授權管理員的管理中心`],adminDetail:[`Управління користувачами, тренерами, модерацією, модулями, аналітикою, безпекою та резервними копіями. Доступ — лише за прямим посиланням і після підтвердження входу.`,`Manage users, coaches, moderation, modules, analytics, security and backups. Access is by direct link only, after confirming sign-in.`,`Управление пользователями, тренерами, модерацией, модулями, аналитикой, безопасностью и резервными копиями. Доступ — только по прямой ссылке после подтверждения входа.`,`管理使用者、教練、審核、模組、分析、安全與備份。僅可透過直接連結並確認登入後存取。`],juniorDetail:[`IRON JUNIOR — безпечний спортивний розвиток дітей та підлітків під контролем тренерів і законних представників. Вікові тренування, рухливі активності, персональні досягнення та захист дитячих даних`,`IRON JUNIOR — safe sports development for children and teenagers under coaches and legal guardians. Age-appropriate training, active play, personal achievements and protected children's data`,`IRON JUNIOR — безопасное спортивное развитие детей и подростков под контролем тренеров и законных представителей. Возрастные тренировки, подвижные активности, персональные достижения и защита детских данных`,`IRON JUNIOR——在教練與法定監護人監督下，兒童與青少年安全運動發展。分齡訓練、活動遊戲、個人成就與兒童資料保護`],roomFull:[`Повноцінний персональний спортивний простір`,`Full-featured personal sports space`,`Полноценное персональное спортивное пространство`,`完整個人運動空間`],roomSlogan:[`Твоя команда. Твій простір. Твоя сила`,`Your team. Your space. Your strength`,`Твоя команда. Твоё пространство. Твоя сила`,`你的團隊。你的空間。你的力量`],coachDetail:[`COACH CENTER — професійний цифровий кабінет тренера для керування спортсменами, спортивними групами, тренувальними програмами, календарем, відвідуваністю, аналітикою та звітністю. Інтелектуальна підтримка IRON AI та інтеграція з усією екосистемою IRON FORCE`,`COACH CENTER — a professional digital coach cabinet for managing athletes, sport groups, training programs, calendar, attendance, analytics and reporting. Intelligent IRON AI support and integration with the entire IRON FORCE ecosystem`,`COACH CENTER — профессиональный цифровой кабинет тренера для управления спортсменами, спортивными группами, тренировочными программами, календарём, посещаемостью, аналитикой и отчётностью. Интеллектуальная поддержка IRON AI и интеграция со всей экосистемой IRON FORCE`,`COACH CENTER — 專業數位教練室，用於管理運動員、運動團體、訓練課程、日曆、出席、分析與報告。IRON AI 智慧支援，並與整個 IRON FORCE 生態系統整合`],
+    roomDetail:[`IRON ROOM — власний цифровий спортивний клуб тренера та його клієнтів. Персональні кімнати, запрошення, групові тренування, спортивні матеріали, комунікація, марафони та спільні досягнення в єдиній екосистемі IRON FORCE`, `IRON ROOM — the coach's own digital sports club for the coach and their clients. Personal rooms, invitations, group training, sports materials, communication, marathons and shared achievements in a single IRON FORCE ecosystem`, `IRON ROOM — собственный цифровой спортивный клуб тренера и его клиентов. Персональные комнаты, приглашения, групповые тренировки, спортивные материалы, общение, марафоны и общие достижения в единой экосистеме IRON FORCE`, `IRON ROOM — 教練與客戶專屬的數位運動俱樂部。個人房間、邀請、團體訓練、運動資料、溝通、馬拉松與共同成就，皆在同一個 IRON FORCE 生態系統中。`],
     roomAccess: [`До кімнат`, `Open rooms`, `К комнатам`, `開啟房間`],
-    ecoDetail: [
-      `Тренування на природі та спільні ініціативи з догляду за спортивними маршрутами.`,
-      `Train outdoors and join community initiatives to care for the trails we use.`,
-      `Тренировки на природе и совместные инициативы по уходу за спортивными маршрутами.`,
-      `在戶外訓練，並參與維護運動路線的社群倡議。`,
-    ],
+    ecoFull:["Повноцінна спортивно-екологічна платформа","Full sports-and-ecology platform","Полноценная спортивно-экологическая платформа","完整運動與環保平台"],ecoSlogan:["Сильне тіло. Чиста планета. Спільне майбутнє","Strong body. Clean planet. Shared future","Сильное тело. Чистая планета. Общее будущее","強健身體。乾淨地球。共同未來"],ecoDetail:["IRON ECO — екологічний напрямок IRON FORCE, що поєднує спорт, відповідальне ставлення до природи, екологічні завдання, волонтерство, командні ініціативи та персональний внесок у майбутнє планети","IRON ECO — the environmental direction of IRON FORCE, combining sport, responsible care for nature, eco tasks, volunteering, team initiatives and a personal contribution to the planet's future","IRON ECO — экологическое направление IRON FORCE, объединяющее спорт, ответственное отношение к природе, экологические задания, волонтёрство, командные инициативы и личный вклад в будущее планеты","IRON ECO — IRON FORCE 的環保方向，結合運動、對自然負責的態度、環保任務、志願服務、團隊倡議與個人對地球未來的貢獻"],
     zeroSlogan: [
       `Для спорту не потрібен спортзал. Потрібна воля.`,
       `Sport doesn’t need a gym. It takes willpower.`,
@@ -15564,18 +15541,8 @@ var et = w($e),
       `Журнал модерации`,
       `審核記錄`,
     ],
-    anatomyGuide: [
-      `Схематична 3D-модель. Оберіть м’язову групу або поверніть фігуру.`,
-      `Schematic 3D model. Select a muscle group or rotate the figure.`,
-      `Схематическая 3D-модель. Выберите мышечную группу или поверните фигуру.`,
-      `3D 示意模型。選擇肌群或旋轉模型。`,
-    ],
-    anatomyUnavailable: [
-      `3D потребує WebGL. Перелік вправ доступний нижче.`,
-      `3D requires WebGL. The exercise list is available below.`,
-      `Для 3D нужен WebGL. Список упражнений доступен ниже.`,
-      `3D 需要 WebGL。下方提供動作列表。`,
-    ],
+
+
     rotate: [`Поворот моделі`, `Rotate model`, `Поворот модели`, `旋轉模型`],
     startTimer: [
       `Запустити таймер`,
@@ -18103,32 +18070,7 @@ function Lt({ t: e, locale: t, open: n, role: r }) {
               }),
             ],
           }),
-          (0, O.jsxs)(`article`, {
-            id: `anatomy`,
-            className: `eco-immersive anatomy-banner`,
-            children: [
-              (0, O.jsx)(`img`, {
-                src: Ft + `anatomy.webp`,
-                alt: e(`anatomyAlt`),
-                loading: `lazy`,
-              }),
-              (0, O.jsxs)(`div`, {
-                className: `immersive-content`,
-                children: [
-                  (0, O.jsx)(It, { t: e, status: `development` }),
-                  (0, O.jsx)(Be, { className: `eco-emblem`, size: 24 }),
-                  (0, O.jsx)(`h3`, { children: `IRON ANATOMY` }),
-                  (0, O.jsx)(`p`, { children: e(`anatomy`) }),
-                  (0, O.jsx)(`small`, { children: e(`anatomyConcept`) }),
-                  (0, O.jsxs)(`button`, {
-                    className: `button primary`,
-                    onClick: () => n(`athlete`, `iron-anatomy`),
-                    children: [e(`exercise`), (0, O.jsx)(_e, { size: 17 })],
-                  }),
-                ],
-              }),
-            ],
-          }),
+          null,
         ],
       }),
       (0, O.jsxs)(`article`, {
@@ -18647,28 +18589,7 @@ function Bt({ t: e, brand: t }) {
     }),
   });
 }
-var Vt = {
-  "hip-abduction": { primary: [`glutes`], secondary: [`core`] },
-  "hip-hinge": {
-    primary: [`hamstrings`, `glutes`],
-    secondary: [`back`, `core`],
-  },
-  "wall-pushup": {
-    primary: [`chest`, `arms`],
-    secondary: [`shoulders`, `core`],
-  },
-  bridge: { primary: [`glutes`, `hamstrings`], secondary: [`core`] },
-  "bird-dog": { primary: [`core`, `glutes`], secondary: [`shoulders`, `back`] },
-  "dead-bug": { primary: [`core`], secondary: [`shoulders`, `quads`] },
-  "bandless-row": { primary: [`back`], secondary: [`shoulders`, `arms`] },
-  row: { primary: [`back`], secondary: [`arms`, `shoulders`, `core`] },
-  "shoulder-press": { primary: [`shoulders`, `arms`], secondary: [`core`] },
-  squat: { primary: [`quads`, `glutes`], secondary: [`core`, `hamstrings`] },
-  march: { primary: [`quads`, `glutes`], secondary: [`core`, `calves`] },
-  "calf-raise": { primary: [`calves`], secondary: [`core`] },
-  curl: { primary: [`arms`], secondary: [`shoulders`, `core`] },
-  rdl: { primary: [`hamstrings`, `glutes`], secondary: [`back`, `core`] },
-};
+var Vt = {};
 function Ht(e, t) {
   let n = (1 - Math.cos(t)) / 2,
     r = (e) => () => e;
@@ -18939,7 +18860,7 @@ var Ut = `modulepreload`,
       rest: 75,
     },
   ],
-  N = (0, d.lazy)(() => Yt(() => import(`./anatomy-model-DvIdvPUT.js`), [])),
+  N = null,
   Qt = (e, t) => {
     let n = jt.find((t) => t.id === e);
     return n ? At(n.name, t) : e;
@@ -18977,13 +18898,7 @@ function $t({
     ),
     ue = s.data?.plans ?? [],
     de = c.data?.assignments ?? [];
-  function w(e) {
-    if (!Object.hasOwn(Vt, e)) return;
-    (oe(e), ie(!0));
-    let t = document.querySelector(`#iron-anatomy`);
-    t &&
-      ((t.open = !0), t.scrollIntoView(), t.querySelector(`summary`)?.focus());
-  }
+
   function fe() {
     let e = document.querySelector(`#training-builder`);
     e && ((e.open = !0), e.scrollIntoView());
@@ -19072,11 +18987,7 @@ function $t({
                       children: [At(kt[e.group], r), ` · `, n(e.equipment)],
                     }),
                     (0, O.jsx)(`p`, { children: At(e.cue, r) }),
-                    (0, O.jsx)(`button`, {
-                      className: `button secondary`,
-                      onClick: () => w(e.id),
-                      children: n(`anatomy`),
-                    }),
+                    null,
                   ],
                 },
                 e.id,
@@ -19270,7 +19181,7 @@ function $t({
                       items: a.items,
                       t: n,
                       locale: r,
-                      onMovement: w,
+
                     }),
                     (0, O.jsxs)(`div`, {
                       className: `functional-actions`,
@@ -19334,7 +19245,7 @@ function $t({
                       items: e.items,
                       t: n,
                       locale: r,
-                      onMovement: w,
+
                     }),
                     !i &&
                       (0, O.jsx)(`button`, {
@@ -19417,75 +19328,12 @@ function $t({
             (f(void 0), g(e), fe());
           },
         }),
-      (0, O.jsxs)(M, {
-        id: `iron-anatomy`,
-        title: `IRON ANATOMY`,
-        children: [
-          (0, O.jsx)(`p`, { children: n(`anatomyGuide`) }),
-          !C &&
-            (0, O.jsx)(`button`, {
-              className: `button secondary`,
-              onClick: () => ie(!0),
-              children: n(`anatomy`),
-            }),
-          C &&
-            (0, O.jsx)(d.Suspense, {
-              fallback: (0, O.jsx)(`p`, {
-                role: `status`,
-                children: n(`loading`),
-              }),
-              children: (0, O.jsx)(N, {
-                t: n,
-                locale: r,
-                muscle: se,
-                select: ce,
-                movementId: ae,
-                setMovement: oe,
-              }),
-            }),
-          (0, O.jsxs)(`label`, {
-            className: `anatomy-choice`,
-            children: [
-              n(`allGroups`),
-              (0, O.jsx)(`select`, {
-                value: se,
-                onChange: (e) => ce(e.target.value),
-                children: Ot.filter((e) => e !== `cardio`).map((e) =>
-                  (0, O.jsx)(`option`, { value: e, children: At(kt[e], r) }, e),
-                ),
-              }),
-            ],
-          }),
-          (0, O.jsx)(`div`, {
-            className: `functional-grid`,
-            children: jt
-              .filter((e) => e.group === se)
-              .map((e) =>
-                (0, O.jsxs)(
-                  `article`,
-                  {
-                    className: `functional-card`,
-                    children: [
-                      (0, O.jsx)(`h3`, { children: At(e.name, r) }),
-                      (0, O.jsx)(`p`, { children: At(e.cue, r) }),
-                      (0, O.jsx)(`button`, {
-                        className: `button secondary`,
-                        onClick: () => w(e.id),
-                        children: n(`anatomy`),
-                      }),
-                    ],
-                  },
-                  e.id,
-                ),
-              ),
-          }),
-        ],
-      }),
+      null,
       (0, O.jsx)(rn, { t: n, locale: r, api: t, workouts: o }),
     ],
   });
 }
-function en({ items: e, t, locale: n, onMovement: r }) {
+function en({ items: e, t, locale: n,  }) {
   return (0, O.jsx)(`ol`, {
     className: `functional-list`,
     children: e.map((e, i) =>
@@ -19509,11 +19357,7 @@ function en({ items: e, t, locale: n, onMovement: r }) {
               (0, O.jsxs)(O.Fragment, {
                 children: [
                   ` · `,
-                  (0, O.jsx)(`button`, {
-                    className: `button secondary`,
-                    onClick: () => r(e.exercise),
-                    children: t(`anatomy`),
-                  }),
+                  null,
                 ],
               }),
           ],
